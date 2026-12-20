@@ -11,6 +11,10 @@ npm run dev
 
 The core simulator is free and needs no login. Built-in player pool, official 2026 schedule and bye weeks, and defense-vs-position ranks ship with the app.
 
+## Hosting
+
+The public site is meant to live at `https://fflineupsimulator.blaneware.com` on GitHub Pages. `public/CNAME` binds that custom domain, and `.github/workflows/deploy-pages.yml` builds and deploys `dist/` on pushes to `main`. The existing Grok Build deployment can stay online as a second host.
+
 ## League import
 
 - **Sleeper:** public read-only API. Enter a username, pick a 2026 league (falls back to 2025), and import roster, slots, and scoring.

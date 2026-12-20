@@ -1,7 +1,7 @@
 import { pts, pct } from './format'
 import type { Verdict } from './verdict'
 
-export const PUBLIC_APP_URL = 'https://lineup-simulator.apps.grok.bot'
+export const PUBLIC_APP_URL = 'https://fflineupsimulator.blaneware.com'
 export const SHARE_HASHTAGS = '#FantasyFootball #StartSit #FantasyFootballSimulator'
 
 export interface ShareCardInput {
@@ -117,7 +117,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, input: ShareCardInput):
   ctx.fillText('Think your squad beats it? Run yours free.', 120, 1188)
   ctx.fillStyle = '#00FFF9'
   ctx.font = '700 34px Outfit, sans-serif'
-  ctx.fillText('lineup-simulator.apps.grok.bot', 120, 1240)
+  ctx.fillText('fflineupsimulator.blaneware.com', 120, 1240)
 }
 
 function roundRect(

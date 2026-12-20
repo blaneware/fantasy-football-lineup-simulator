@@ -1,6 +1,6 @@
 # Fantasy Football Lineup Simulator
 
-A 2026 fantasy football lineup simulator and weekly scoring projector. Pick any week, build a custom roster, and run client-side projections and a 10,000-trial head-to-head simulation.
+A 2026 fantasy football lineup simulator and weekly scoring projector. Pick any week, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation.
 
 ## Run
 
@@ -9,4 +9,14 @@ npm install
 npm run dev
 ```
 
-The app uses a built-in player pool, official 2026 schedule and bye weeks, and defense-vs-position ranks. No API keys are required.
+The core simulator is free and needs no login. Built-in player pool, official 2026 schedule and bye weeks, and defense-vs-position ranks ship with the app.
+
+## League import
+
+- **Sleeper:** public read-only API. Enter a username, pick a 2026 league (falls back to 2025), and import roster, slots, and scoring.
+- **ESPN:** enter a league ID for public leagues. Private leagues can use optional `espn_s2` + `SWID` through the local `/api/espn-league` proxy, or **Paste ESPN Roster**.
+- **Yahoo:** paste a roster table/CSV immediately. Live OAuth sync reads `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET` on the server. When those are unset, the UI shows **Connect Yahoo (requires Yahoo Developer App credentials)**.
+
+## Monetization hooks
+
+Edit `src/config/monetization.ts` to set the email endpoint, featured partner URL, and Pro checkout / waitlist links. The weekly simulator stays free.

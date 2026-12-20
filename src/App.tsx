@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { TEAMS, teamLabel } from './data/teams'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { ImportModal, type ImportResult } from './components/ImportModal'
+import { ProModal } from './components/ProModal'
+import { monetization } from './config/monetization'
 import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
 import { teamsOnBye } from './data/schedule'
+import { teamLabel } from './data/teams'
+import { loadEmailSignup, submitEmailSignup } from './lib/emailCapture'
 import { pts, pct, signed } from './lib/format'
 import {
   DEFAULT_SLOTS,
@@ -22,9 +26,12 @@ import {
   slotTotal,
 } from './lib/lineup'
 import { loadState, saveState, shareUrl } from './lib/persist'
+import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
 import { presetSettings, scoringLabel } from './lib/scoring'
+import { downloadCanvas, drawShareCard, sharePostText, xIntentUrl, type ShareCardInput } from './lib/shareCard'
 import { runHeadToHead } from './lib/simulation'
+import { verdictFor } from './lib/verdict'
 import type {
   AppState,
   LineupMap,
@@ -60,6 +67,10 @@ function matchupText(proj: PlayerProjection): string {
   return `${side} ${proj.opponent} · #${proj.oppRank} vs ${pos}`
 }
 
+function PosPill({ pos }: { pos: string }) {
+  return <span className={`pos-pill pos-${positionClass(pos)}`}>{positionLabel(pos)}</span>
+}
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadState())
   const [board, setBoard] = useState<Board>('you')
@@ -73,7 +84,14 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('lineup')
   const [toast, setToast] = useState<string | null>(null)
   const [simSeed, setSimSeed] = useState(2026)
+  const [importOpen, setImportOpen] = useState(false)
+  const [proOpen, setProOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [methodOpen, setMethodOpen] = useState(false)
+  const [email, setEmail] = useState('')
+  const [emailSaved, setEmailSaved] = useState(() => Boolean(loadEmailSignup()))
   const weekStripRef = useRef<HTMLDivElement>(null)
+  const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
   const projections = useMemo(() => projectPool(state.week, state.scoring), [state.week, state.scoring])
   const slots = useMemo(() => slotInstances(state.slots), [state.slots])
@@ -93,6 +111,7 @@ export default function App() {
     if (youIds.length === 0 || oppIds.length === 0) return null
     return runHeadToHead(youIds, oppIds, projections, 10000, simSeed)
   }, [youIds, oppIds, projections, simSeed])
+  const verdict = sim ? verdictFor(sim.winProb) : null
 
   useEffect(() => {
     saveState(state)
@@ -211,24 +230,64 @@ export default function App() {
     }
   }
 
-  function lineupShareText(): string {
-    const lines = [
-      `Fantasy Football Lineup Simulator · 2026 Week ${state.week} · ${scoringLabel(state.scoring)}`,
-      rosterSummary(state.slots),
-    ]
-    for (const slot of slots) {
+  function shareInput(): ShareCardInput {
+    const starters = slots.flatMap((slot) => {
       const id = state.lineup[slot.id]
       const proj = id ? projections.get(id) : null
-      if (!proj) {
-        lines.push(`${slot.label}: —`)
-        continue
-      }
-      const flag = proj.bye ? 'BYE' : `${pts(proj.points)} pts`
-      lines.push(`${slot.label}: ${proj.player.name} (${proj.player.team}) ${flag}`)
+      if (!proj) return []
+      return [{ slot: slot.label, name: proj.player.name, pos: proj.player.pos, points: proj.points }]
+    }).sort((a, b) => b.points - a.points)
+    return {
+      week: state.week,
+      scoring: scoringLabel(state.scoring),
+      winProb: sim?.winProb ?? null,
+      verdict,
+      youScore: summary.projected,
+      oppScore: oppSummary.projected,
+      floor: summary.floor,
+      median: summary.median,
+      ceiling: summary.ceiling,
+      starters,
     }
-    lines.push(`Proj ${pts(summary.projected)} · Floor ${pts(summary.floor)} · Ceil ${pts(summary.ceiling)}`)
-    lines.push(shareUrl(state))
-    return lines.join('\n')
+  }
+
+  function openShareCard() {
+    setShareOpen(true)
+    window.requestAnimationFrame(() => {
+      if (shareCanvasRef.current) drawShareCard(shareCanvasRef.current, shareInput())
+    })
+  }
+
+  function applyImport(result: ImportResult) {
+    update((current) => {
+      current.slots = result.slots
+      current.scoring = result.scoring
+      current.lineup = result.lineup
+      current.opponent = remapLineup(current.opponent, result.slots)
+      return current
+    })
+    setImportOpen(false)
+    setBoard('you')
+    setMobileTab('lineup')
+    const extra = result.unmatched.length > 0 ? ` · ${result.unmatched.length} unmatched` : ''
+    setToast(`${result.source} imported${extra}`)
+  }
+
+  async function onEmailSubmit(event: FormEvent) {
+    event.preventDefault()
+    const value = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setToast('Enter a valid email')
+      return
+    }
+    try {
+      await submitEmailSignup(value)
+      setEmailSaved(true)
+      setToast('You are on the start/sit list')
+    } catch {
+      setEmailSaved(true)
+      setToast('Saved locally. The email endpoint can be wired in monetization.ts')
+    }
   }
 
   return (
@@ -280,6 +339,8 @@ export default function App() {
           <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
             Custom scoring
           </button>
+          <button className="ghost" onClick={() => setImportOpen(true)}>Import league</button>
+          <button className="primary" onClick={() => setProOpen(true)}>Go Pro</button>
         </div>
       </header>
 
@@ -297,14 +358,34 @@ export default function App() {
           <p className="lede">
             {PLAYER_COUNT} real 2026 players, official byes, and defense-vs-position ranks.
             {byeTeams.length > 0 ? ` On bye: ${byeTeams.join(', ')}.` : ' Every team plays this week.'}
+            {' '}No login required.
           </p>
+          <div className="hero-actions" style={{ marginTop: 14 }}>
+            <button className="primary" onClick={openShareCard}>Share Result Card</button>
+            <button className="ghost" onClick={() => setImportOpen(true)}>Import League / Roster</button>
+          </div>
         </div>
-        <div className="hero-metrics">
-          <Metric label="Projected" value={pts(summary.projected)} accent />
-          <Metric label="Floor 15%" value={pts(summary.floor)} />
-          <Metric label="Median" value={pts(summary.median)} />
-          <Metric label="Ceiling 85%" value={pts(summary.ceiling)} />
-        </div>
+        {sim && verdict ? (
+          <div className="verdict-hero">
+            <WinGauge winProb={sim.winProb} tone={verdict.tone} />
+            <div>
+              <span className={`verdict-badge ${verdict.tone}`}>{verdict.label}</span>
+              <div className="scoreline">{pts(summary.projected)} vs {pts(oppSummary.projected)}</div>
+              <p className="lede">Win probability {pct(sim.winProb)} · Exp. margin {signed(sim.expectedMargin)}</p>
+              <div className="spread">
+                <RangeBar floor={summary.floor} median={summary.median} ceiling={summary.ceiling} />
+                <small>Floor {pts(summary.floor)} · Median {pts(summary.median)} · Ceiling {pts(summary.ceiling)}</small>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="hero-metrics">
+            <Metric label="Projected" value={pts(summary.projected)} accent />
+            <Metric label="Floor 15%" value={pts(summary.floor)} />
+            <Metric label="Median" value={pts(summary.median)} />
+            <Metric label="Ceiling 85%" value={pts(summary.ceiling)} />
+          </div>
+        )}
       </section>
 
       <nav className="mobile-tabs">
@@ -357,6 +438,7 @@ export default function App() {
             </button>
             <button className="ghost" onClick={() => setLineup(emptyLineup(state.slots))}>Clear</button>
             <button className="ghost" onClick={() => setSlotsOpen((open) => !open)}>Roster slots</button>
+            <button className="ghost" onClick={() => setImportOpen(true)}>Import</button>
           </div>
 
           {slotsOpen && (
@@ -377,7 +459,6 @@ export default function App() {
             {slots.map((slot) => {
               const id = activeLineup[slot.id]
               const proj = id ? projections.get(id) : null
-              const team = proj ? TEAMS[proj.player.team] : null
               return (
                 <button
                   key={slot.id}
@@ -388,11 +469,11 @@ export default function App() {
                     setMobileTab('players')
                   }}
                 >
-                  <span className="slot-tag">{slot.label}</span>
+                  <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
                   {proj ? (
                     <>
                       <span className="slot-player">
-                        <i style={{ background: team?.color }} />
+                        <PosPill pos={proj.player.pos} />
                         <span>
                           <b>{proj.player.name}</b>
                           <small>{proj.player.team} · {proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos}</small>
@@ -416,9 +497,7 @@ export default function App() {
           </div>
 
           <div className="share-row">
-            <button className="primary" onClick={() => copyText(lineupShareText(), 'Lineup copied for X')}>
-              Copy lineup for X
-            </button>
+            <button className="primary" onClick={openShareCard}>Share Result Card</button>
             <button className="ghost" onClick={() => copyText(shareUrl(state), 'Share link copied')}>
               Copy share link
             </button>
@@ -447,7 +526,7 @@ export default function App() {
             {POS_FILTERS.map((filter) => (
               <button
                 key={filter}
-                className={posFilter === filter ? 'on' : ''}
+                className={`${posFilter === filter ? 'on' : ''} ${filter !== 'ALL' ? `pos-${positionClass(filter)}` : ''}`.trim()}
                 onClick={() => setPosFilter(filter)}
               >
                 {filter === 'DST' ? 'D/ST' : filter}
@@ -460,10 +539,9 @@ export default function App() {
               if (!proj) return null
               const inYou = findSlotForPlayer(state.lineup, player.id, state.slots)
               const inOpp = findSlotForPlayer(state.opponent, player.id, state.slots)
-              const team = TEAMS[player.team]
               return (
                 <button key={player.id} className="player-row" onClick={() => assignPlayer(player.id)}>
-                  <i style={{ background: team.color }} />
+                  <PosPill pos={player.pos} />
                   <span className="who">
                     <b>{player.name}</b>
                     <small>{player.team} · {player.pos === 'DST' ? 'D/ST' : player.pos}</small>
@@ -510,7 +588,7 @@ export default function App() {
             return (
               <article key={slot.id} className="break-card">
                 <button className="break-head" onClick={() => setExpanded(open ? null : slot.id)}>
-                  <span>{slot.label}</span>
+                  <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
                   <b>{proj.player.name}</b>
                   <RangeBar floor={proj.floor} median={proj.median} ceiling={proj.ceiling} />
                   <strong>{pts(proj.points)}</strong>
@@ -556,8 +634,9 @@ export default function App() {
             <small>Floor {pts(summary.floor)} · Ceil {pts(summary.ceiling)}</small>
           </div>
           <div className="h2h-mid">
-            {sim ? (
+            {sim && verdict ? (
               <>
+                <span className={`verdict-badge ${verdict.tone}`}>{verdict.label}</span>
                 <b>{pct(sim.winProb)}</b>
                 <span>win probability</span>
                 <small>Exp. margin {signed(sim.expectedMargin)}</small>
@@ -593,14 +672,142 @@ export default function App() {
             Auto-generate opponent
           </button>
           <button className="ghost" onClick={() => setLineup(emptyLineup(state.slots), 'opp')}>Clear opponent</button>
+          <button className="primary" onClick={openShareCard}>Share Result Card</button>
+        </div>
+        <div className="slot-list" style={{ marginTop: 12 }}>
+          {slots.map((slot) => {
+            const you = state.lineup[slot.id] ? projections.get(state.lineup[slot.id] as string) : null
+            const opp = state.opponent[slot.id] ? projections.get(state.opponent[slot.id] as string) : null
+            if (!you && !opp) return null
+            return (
+              <div key={slot.id} className="slot">
+                <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
+                <span className="slot-player">
+                  {you && <PosPill pos={you.player.pos} />}
+                  <span>
+                    <b>{you?.player.name ?? '—'} vs {opp?.player.name ?? '—'}</b>
+                    <small>{you ? pts(you.points) : '0.0'} · {opp ? pts(opp.points) : '0.0'}</small>
+                  </span>
+                </span>
+              </div>
+            )
+          })}
         </div>
       </section>
 
+      {monetization.partner.enabled && (
+        <aside className="partner-card">
+          <div>
+            <p className="eyebrow">{monetization.partner.eyebrow}</p>
+            <h2>{monetization.partner.title}</h2>
+            <p className="lede">{monetization.partner.body}</p>
+          </div>
+          {monetization.partner.href ? (
+            <a className="ghost link-btn" href={monetization.partner.href} target="_blank" rel="noreferrer sponsored">
+              {monetization.partner.cta}
+            </a>
+          ) : (
+            <span className="ghost">{monetization.partner.cta}</span>
+          )}
+        </aside>
+      )}
+
+      <section className="email-bar">
+        <div>
+          <h2>Get weekly 2026 start/sit edges & bye-week alerts</h2>
+          <p className="lede">Optional. The simulator stays fully usable without an email.</p>
+        </div>
+        {emailSaved ? (
+          <p className="lede">You are subscribed on this device.</p>
+        ) : (
+          <form className="email-form" onSubmit={(event) => void onEmailSubmit(event)}>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+              aria-label="Email for weekly start/sit edges"
+            />
+            <button className="primary" type="submit">Notify me</button>
+          </form>
+        )}
+      </section>
+
+      <section className="method-strip">
+        <div>
+          <h2>Trust & methodology</h2>
+          <p className="lede">10,000-trial Monte Carlo · official 2026 18-week schedule · matchup variance model</p>
+        </div>
+        <button className="ghost" onClick={() => setMethodOpen((open) => !open)}>
+          {methodOpen ? 'Hide details' : 'How projections work'}
+        </button>
+        {methodOpen && (
+          <div className="method-pop">
+            Each starter is scored from a 2026 stat baseline, then scaled by defense-vs-position rank.
+            Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
+            share of 10,000 Monte Carlo trials your lineup wins. Bye weeks follow the official 2026 18-week NFL schedule.
+            Sleeper, ESPN, and Yahoo imports only read roster data you request.
+          </div>
+        )}
+      </section>
+
       <footer>
-        2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks — no external API.
-        Slot counts, scoring, week, and both lineups persist in the URL and local storage.
+        2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.
+        League import uses Sleeper’s public API, ESPN’s fantasy reads API, and Yahoo paste/OAuth wiring.
+        Slot counts, scoring, week, and both lineups persist in the URL and local storage. Core simulator is free.
       </footer>
       {toast && <div className="toast">{toast}</div>}
+
+      {importOpen && (
+        <ImportModal
+          slots={state.slots}
+          scoring={state.scoring}
+          onClose={() => setImportOpen(false)}
+          onImport={applyImport}
+        />
+      )}
+      {proOpen && (
+        <ProModal
+          onClose={() => setProOpen(false)}
+          onWaitlist={() => {
+            setProOpen(false)
+            document.querySelector('.email-bar')?.scrollIntoView({ behavior: 'smooth' })
+          }}
+        />
+      )}
+      {shareOpen && (
+        <div className="modal-backdrop" onClick={() => setShareOpen(false)} role="presentation">
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(event) => event.stopPropagation()}>
+            <div className="panel-head">
+              <div>
+                <h2 id="share-title">Share Result Card</h2>
+                <p>Download a PNG or post the result to X.</p>
+              </div>
+              <button className="ghost" onClick={() => setShareOpen(false)}>Close</button>
+            </div>
+            <canvas ref={shareCanvasRef} className="share-preview" />
+            <div className="quick-row">
+              <button
+                className="primary"
+                onClick={() => {
+                  if (!shareCanvasRef.current) return
+                  drawShareCard(shareCanvasRef.current, shareInput())
+                  downloadCanvas(shareCanvasRef.current, `lineup-simulator-week-${state.week}.png`)
+                  setToast('Result card downloaded')
+                }}
+              >
+                Download PNG
+              </button>
+              <button className="ghost" onClick={() => copyText(sharePostText(shareInput()), 'X post copied')}>
+                Copy X Post
+              </button>
+              <a className="ghost link-btn" href={xIntentUrl(sharePostText(shareInput()))} target="_blank" rel="noreferrer">
+                Share to X
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -610,6 +817,26 @@ function Metric({ label, value, accent = false }: { label: string; value: string
     <div className={accent ? 'metric accent' : 'metric'}>
       <span>{label}</span>
       <strong>{value}</strong>
+    </div>
+  )
+}
+
+function WinGauge({ winProb, tone }: { winProb: number; tone: 'good' | 'caution' | 'bad' }) {
+  const radius = 68
+  const circ = 2 * Math.PI * radius
+  const offset = circ * (1 - Math.max(0, Math.min(1, winProb)))
+  return (
+    <div className="gauge" aria-label={`Win probability ${pct(winProb)}`}>
+      <svg viewBox="0 0 168 168">
+        <circle className="track" cx="84" cy="84" r={radius} />
+        <circle className={`fill ${tone}`} cx="84" cy="84" r={radius} strokeDasharray={circ} strokeDashoffset={offset} />
+      </svg>
+      <div className="gauge-label">
+        <div>
+          <b>{pct(winProb)}</b>
+          <span>win probability</span>
+        </div>
+      </div>
     </div>
   )
 }
@@ -777,7 +1004,7 @@ function DistChart({ sim }: { sim: NonNullable<ReturnType<typeof runHeadToHead>>
         const x = 12 + index * (barW + gap)
         return (
           <g key={index}>
-            <rect x={x} y={150 - oh} width={barW} height={oh} rx="3" fill="#22d3ee" opacity="0.45" />
+            <rect x={x} y={150 - oh} width={barW} height={oh} rx="3" fill="#00FFF9" opacity="0.45" />
             <rect x={x} y={150 - h} width={barW} height={h} rx="3" fill="#34d399" opacity="0.55" />
           </g>
         )

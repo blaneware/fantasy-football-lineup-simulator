@@ -339,7 +339,7 @@ export default function App() {
           <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
             Custom scoring
           </button>
-          <button className="import-btn" onClick={() => setImportOpen(true)}>Import league</button>
+          <button className="import-btn" onClick={() => setImportOpen(true)}>Import / Sync</button>
           <button className="primary" onClick={() => setProOpen(true)}>Go Pro</button>
         </div>
       </header>
@@ -350,6 +350,22 @@ export default function App() {
           onChange={(scoring) => update({ scoring })}
         />
       )}
+
+      <section className="import-bar" aria-label="Import or sync your roster">
+        <div className="import-bar-copy">
+          <p className="eyebrow">No manual rebuild required</p>
+          <h2>Import / Sync Your Roster — ESPN, Sleeper & Yahoo</h2>
+          <p className="lede">Bring your real league roster in seconds. First-time visitors can skip building a team from scratch.</p>
+          <div className="platform-badges" aria-label="Supported platforms">
+            <span className="platform-badge espn">ESPN</span>
+            <span className="platform-badge sleeper">Sleeper</span>
+            <span className="platform-badge yahoo">Yahoo</span>
+          </div>
+        </div>
+        <button className="import-btn import-btn-lg" onClick={() => setImportOpen(true)}>
+          Import League / Roster
+        </button>
+      </section>
 
       <section className="hero">
         <div>
@@ -362,7 +378,6 @@ export default function App() {
           </p>
           <div className="hero-actions" style={{ marginTop: 14 }}>
             <button className="primary" onClick={openShareCard}>Share Result Card</button>
-            <button className="import-btn" onClick={() => setImportOpen(true)}>Import League / Roster</button>
           </div>
         </div>
         {sim && verdict ? (
@@ -438,7 +453,7 @@ export default function App() {
             </button>
             <button className="ghost" onClick={() => setLineup(emptyLineup(state.slots))}>Clear</button>
             <button className="ghost" onClick={() => setSlotsOpen((open) => !open)}>Roster slots</button>
-            <button className="import-btn" onClick={() => setImportOpen(true)}>Import</button>
+            <button className="import-btn" onClick={() => setImportOpen(true)}>Import / Sync</button>
           </div>
 
           {slotsOpen && (

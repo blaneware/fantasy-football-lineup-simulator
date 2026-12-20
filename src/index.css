@@ -153,6 +153,54 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
 .import-btn:active {
   background: linear-gradient(180deg, #f97316, #ea580c);
 }
+.import-btn-lg {
+  min-height: 48px;
+  padding: 12px 18px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.import-bar {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: linear-gradient(180deg, rgba(24, 34, 68, 0.96), rgba(19, 27, 56, 0.98));
+  border: 1px solid #ffb15a;
+  box-shadow: var(--shadow);
+}
+.import-bar-copy { min-width: 0; display: grid; gap: 6px; }
+.import-bar h2 {
+  font-size: clamp(18px, 2.4vw, 24px);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.platform-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.platform-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+}
+.platform-badge.espn { color: #ffedd5; border-color: #9a3412; background: #3b1d0d; }
+.platform-badge.sleeper { color: #cffafe; border-color: #155e75; background: #0b2a33; }
+.platform-badge.yahoo { color: #ede9fe; border-color: #5b21b6; background: #24143f; }
 
 .hero {
   margin-top: 14px;
@@ -498,6 +546,13 @@ footer {
   .mobile-tabs button { border: 0; background: transparent; border-radius: 10px; padding: 12px 6px; min-height: 44px; }
   .hero { padding: 16px; }
   .hero h1 { font-size: 28px; }
+  .import-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+  }
+  .import-bar .import-btn-lg { width: 100%; }
+  .import-bar h2 { font-size: 20px; }
   .lineup-panel, .pool-panel, .outlook, .matchup { display: none; }
   .lineup-panel.show, .pool-panel.show, .outlook.show, .matchup.show { display: block; }
   .slot { grid-template-columns: 78px 1fr; }

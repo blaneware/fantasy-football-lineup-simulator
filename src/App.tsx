@@ -339,7 +339,7 @@ export default function App() {
           <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
             Custom scoring
           </button>
-          <button className="ghost" onClick={() => setImportOpen(true)}>Import league</button>
+          <button className="import-btn" onClick={() => setImportOpen(true)}>Import league</button>
           <button className="primary" onClick={() => setProOpen(true)}>Go Pro</button>
         </div>
       </header>
@@ -362,7 +362,7 @@ export default function App() {
           </p>
           <div className="hero-actions" style={{ marginTop: 14 }}>
             <button className="primary" onClick={openShareCard}>Share Result Card</button>
-            <button className="ghost" onClick={() => setImportOpen(true)}>Import League / Roster</button>
+            <button className="import-btn" onClick={() => setImportOpen(true)}>Import League / Roster</button>
           </div>
         </div>
         {sim && verdict ? (
@@ -438,7 +438,7 @@ export default function App() {
             </button>
             <button className="ghost" onClick={() => setLineup(emptyLineup(state.slots))}>Clear</button>
             <button className="ghost" onClick={() => setSlotsOpen((open) => !open)}>Roster slots</button>
-            <button className="ghost" onClick={() => setImportOpen(true)}>Import</button>
+            <button className="import-btn" onClick={() => setImportOpen(true)}>Import</button>
           </div>
 
           {slotsOpen && (

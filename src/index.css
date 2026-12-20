@@ -45,15 +45,22 @@ h1, h2, p { margin: 0; }
 
 .topbar {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 16px;
+  grid-template-columns: minmax(188px, 210px) minmax(0, 1fr) auto;
+  gap: 12px;
   align-items: center;
   padding: 14px 16px;
   border-radius: 20px;
 }
 
-.brand { display: flex; gap: 10px; align-items: center; }
-.brand strong { display: block; letter-spacing: -0.03em; }
+.brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.brand-copy { min-width: 0; }
+.brand strong {
+  display: block;
+  letter-spacing: -0.03em;
+  font-size: 15px;
+  line-height: 1.15;
+}
+.brand strong span { display: block; }
 .brand em { color: var(--muted); font-style: normal; font-size: 12px; }
 .mark {
   width: 38px; height: 38px; border-radius: 12px;
@@ -63,11 +70,12 @@ h1, h2, p { margin: 0; }
 }
 
 .week-strip {
-  display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px;
+  display: flex; gap: 2px; overflow-x: auto; padding-bottom: 2px; min-width: 0;
 }
 .week {
-  min-width: 32px; height: 32px; border-radius: 9px;
+  min-width: 28px; height: 30px; border-radius: 8px; padding: 0;
   border: 1px solid transparent; background: transparent; color: var(--muted);
+  font-size: 13px;
 }
 .week.active, .week:hover { background: #13261f; color: var(--emerald); border-color: #245c48; }
 
@@ -84,6 +92,7 @@ h1, h2, p { margin: 0; }
 .seg button, .filters button, .ghost, .primary, .roster-presets button {
   border: 0; background: transparent; border-radius: 9px; padding: 8px 10px;
 }
+.top-actions .seg button, .top-actions .ghost { padding: 7px 8px; }
 .seg button.on, .filters button.on, .roster-presets button.on, .mobile-tabs button.on {
   background: #173328; color: var(--emerald);
 }
@@ -308,6 +317,7 @@ footer {
   .topbar, .hero, .layout, .h2h-grid, .score-grid, .steppers, .stat-grid {
     grid-template-columns: 1fr;
   }
+  .brand strong { font-size: 16px; }
   .top-actions { justify-content: start; }
   .mobile-tabs {
     display: grid;
@@ -350,7 +360,7 @@ footer {
   .slot-tag { white-space: nowrap; font-size: 11px; }
   .slot-meta, .nums { justify-items: start; }
   .player-list { max-height: none; }
-  .week { min-width: 36px; height: 36px; }
+  .week { min-width: 36px; height: 36px; font-size: 14px; }
   .seg.compact { flex-wrap: nowrap; }
   .toast { left: 16px; right: 16px; top: 12px; bottom: auto; }
   .chart text { font-size: 16px; }

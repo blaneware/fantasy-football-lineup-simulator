@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TEAMS, teamLabel } from './data/teams'
 import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
 import { teamsOnBye } from './data/schedule'
@@ -73,6 +73,7 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('lineup')
   const [toast, setToast] = useState<string | null>(null)
   const [simSeed, setSimSeed] = useState(2026)
+  const weekStripRef = useRef<HTMLDivElement>(null)
 
   const projections = useMemo(() => projectPool(state.week, state.scoring), [state.week, state.scoring])
   const slots = useMemo(() => slotInstances(state.slots), [state.slots])
@@ -102,6 +103,11 @@ export default function App() {
     const timer = window.setTimeout(() => setToast(null), 2200)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  useEffect(() => {
+    const active = weekStripRef.current?.querySelector('.week.active')
+    active?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [state.week])
 
   function update(patch: Partial<AppState> | ((current: AppState) => AppState)) {
     setState((current) => (typeof patch === 'function' ? patch(cloneState(current)) : { ...cloneState(current), ...patch }))
@@ -207,7 +213,7 @@ export default function App() {
 
   function lineupShareText(): string {
     const lines = [
-      `Lineup Lab · 2026 Week ${state.week} · ${scoringLabel(state.scoring)}`,
+      `Fantasy Football Lineup Simulator · 2026 Week ${state.week} · ${scoringLabel(state.scoring)}`,
       rosterSummary(state.slots),
     ]
     for (const slot of slots) {
@@ -229,13 +235,16 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="mark">LL</span>
-          <div>
-            <strong>Lineup Lab</strong>
+          <span className="mark" aria-hidden="true">FF</span>
+          <div className="brand-copy">
+            <strong>
+              <span>Fantasy Football</span>
+              <span>Lineup Simulator</span>
+            </strong>
             <em>2026 weekly projector</em>
           </div>
         </div>
-        <div className="week-strip" role="tablist" aria-label="NFL week">
+        <div className="week-strip" role="tablist" aria-label="NFL week" ref={weekStripRef}>
           {Array.from({ length: 18 }, (_, index) => index + 1).map((week) => (
             <button
               key={week}

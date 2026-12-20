@@ -1,4 +1,4 @@
-# Lineup Lab
+# Fantasy Football Lineup Simulator
 
 A 2026 fantasy football lineup simulator and weekly scoring projector. Pick any week, build a custom roster, and run client-side projections and a 10,000-trial head-to-head simulation.
 

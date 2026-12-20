@@ -1,1 +1,26 @@
-# fantasy-football-lineup-simulator
+# Fantasy Football Lineup Simulator
+
+A 2026 fantasy football lineup simulator and weekly scoring projector. Pick any week, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+The core simulator is free and needs no login. Built-in player pool, official 2026 schedule and bye weeks, and defense-vs-position ranks ship with the app.
+
+## Hosting
+
+The public site is meant to live at `https://fflineupsimulator.blaneware.com` on GitHub Pages. `public/CNAME` binds that custom domain, and `.github/workflows/deploy-pages.yml` builds and deploys `dist/` on pushes to `main`. The existing Grok Build deployment can stay online as a second host.
+
+## League import
+
+- **Sleeper:** public read-only API. Enter a username, pick a 2026 league (falls back to 2025), and import roster, slots, and scoring.
+- **ESPN:** enter a league ID for public leagues. Private leagues can use optional `espn_s2` + `SWID` through the local `/api/espn-league` proxy, or **Paste ESPN Roster**.
+- **Yahoo:** paste a roster table/CSV immediately. Live OAuth sync reads `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET` on the server. When those are unset, the UI shows **Connect Yahoo (requires Yahoo Developer App credentials)**.
+
+## Monetization hooks
+
+Edit `src/config/monetization.ts` to set the email endpoint, Pro checkout / waitlist links, and sponsor inquiry webhook. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner. The weekly simulator stays free.

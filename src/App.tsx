@@ -1,0 +1,1071 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { ImportModal, type ImportResult } from './components/ImportModal'
+import { ProModal } from './components/ProModal'
+import { SponsorModal } from './components/SponsorModal'
+import { monetization } from './config/monetization'
+import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
+import { teamsOnBye } from './data/schedule'
+import { teamLabel } from './data/teams'
+import { loadEmailSignup, submitEmailSignup } from './lib/emailCapture'
+import { pts, pct, signed } from './lib/format'
+import {
+  DEFAULT_SLOTS,
+  ROSTER_PRESETS,
+  SLOT_LIMITS,
+  SLOT_TYPE_HINTS,
+  SLOT_TYPE_LABELS,
+  SLOT_TYPES,
+  detectPreset,
+  emptyLineup,
+  findSlotForPlayer,
+  firstOpenSlot,
+  lineupPlayerIds,
+  remapLineup,
+  rosterSummary,
+  slotEligible,
+  slotInstances,
+  slotTotal,
+} from './lib/lineup'
+import { loadState, saveState, shareUrl } from './lib/persist'
+import { positionClass, positionLabel } from './lib/positions'
+import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
+import { presetSettings, scoringLabel } from './lib/scoring'
+import { challengeText, downloadCanvas, drawShareCard, publicMatchupUrl, sharePostText, xIntentUrl, type ShareCardInput } from './lib/shareCard'
+import { runHeadToHead } from './lib/simulation'
+import { verdictFor } from './lib/verdict'
+import type {
+  AppState,
+  LineupMap,
+  PlayerProjection,
+  PosFilter,
+  Position,
+  RosterPreset,
+  ScoringSettings,
+  SlotCounts,
+  SlotType,
+  SortKey,
+} from './lib/types'
+
+type Board = 'you' | 'opp'
+type MobileTab = 'lineup' | 'players' | 'outlook' | 'matchup'
+
+const POS_FILTERS: PosFilter[] = ['ALL', 'QB', 'RB', 'WR', 'TE', 'FLEX', 'K', 'DST']
+
+function cloneState(state: AppState): AppState {
+  return {
+    ...state,
+    slots: { ...state.slots },
+    scoring: { ...state.scoring },
+    lineup: { ...state.lineup },
+    opponent: { ...state.opponent },
+  }
+}
+
+function matchupText(proj: PlayerProjection): string {
+  if (proj.bye) return 'BYE'
+  const side = proj.home ? 'vs' : '@'
+  const pos = proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos
+  return `${side} ${proj.opponent} · #${proj.oppRank} vs ${pos}`
+}
+
+function PosPill({ pos }: { pos: string }) {
+  return <span className={`pos-pill pos-${positionClass(pos)}`}>{positionLabel(pos)}</span>
+}
+
+export default function App() {
+  const [state, setState] = useState<AppState>(() => loadState())
+  const [board, setBoard] = useState<Board>('you')
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [posFilter, setPosFilter] = useState<PosFilter>('ALL')
+  const [sortKey, setSortKey] = useState<SortKey>('proj')
+  const [slotsOpen, setSlotsOpen] = useState(false)
+  const [scoringOpen, setScoringOpen] = useState(false)
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [mobileTab, setMobileTab] = useState<MobileTab>('lineup')
+  const [toast, setToast] = useState<string | null>(null)
+  const [simSeed, setSimSeed] = useState(2026)
+  const [importOpen, setImportOpen] = useState(false)
+  const [proOpen, setProOpen] = useState(false)
+  const [sponsorOpen, setSponsorOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [methodOpen, setMethodOpen] = useState(false)
+  const [email, setEmail] = useState('')
+  const [emailSaved, setEmailSaved] = useState(() => Boolean(loadEmailSignup()))
+  const weekStripRef = useRef<HTMLDivElement>(null)
+  const shareCanvasRef = useRef<HTMLCanvasElement>(null)
+
+  const projections = useMemo(() => projectPool(state.week, state.scoring), [state.week, state.scoring])
+  const slots = useMemo(() => slotInstances(state.slots), [state.slots])
+  const activeLineup = board === 'you' ? state.lineup : state.opponent
+  const summary = useMemo(
+    () => summarizeLineup(state.lineup, state.slots, projections),
+    [state.lineup, state.slots, projections],
+  )
+  const oppSummary = useMemo(
+    () => summarizeLineup(state.opponent, state.slots, projections),
+    [state.opponent, state.slots, projections],
+  )
+
+  const youIds = useMemo(() => lineupPlayerIds(state.lineup, state.slots), [state.lineup, state.slots])
+  const oppIds = useMemo(() => lineupPlayerIds(state.opponent, state.slots), [state.opponent, state.slots])
+  const sim = useMemo(() => {
+    if (youIds.length === 0 || oppIds.length === 0) return null
+    return runHeadToHead(youIds, oppIds, projections, 10000, simSeed)
+  }, [youIds, oppIds, projections, simSeed])
+  const verdict = sim ? verdictFor(sim.winProb) : null
+
+  useEffect(() => {
+    saveState(state)
+  }, [state])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 2200)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  useEffect(() => {
+    const active = weekStripRef.current?.querySelector('.week.active')
+    active?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [state.week])
+
+  function update(patch: Partial<AppState> | ((current: AppState) => AppState)) {
+    setState((current) => (typeof patch === 'function' ? patch(cloneState(current)) : { ...cloneState(current), ...patch }))
+  }
+
+  function setLineup(next: LineupMap, target: Board = board) {
+    update((current) => {
+      if (target === 'you') current.lineup = next
+      else current.opponent = next
+      return current
+    })
+  }
+
+  function applySlots(nextSlots: SlotCounts) {
+    update((current) => {
+      current.slots = nextSlots
+      current.lineup = remapLineup(current.lineup, nextSlots)
+      current.opponent = remapLineup(current.opponent, nextSlots)
+      return current
+    })
+    setSelectedSlot(null)
+    setPosFilter('ALL')
+    setQuery('')
+  }
+
+  function changeSlotCount(type: SlotType, delta: number) {
+    const { min, max } = SLOT_LIMITS[type]
+    const next = { ...state.slots, [type]: Math.min(max, Math.max(min, state.slots[type] + delta)) }
+    if (slotTotal(next) === 0) return
+    applySlots(next)
+  }
+
+  function assignPlayer(playerId: string) {
+    const player = playerById(playerId)
+    if (!player) return
+    const lineup = { ...activeLineup }
+    const existing = findSlotForPlayer(lineup, playerId, state.slots)
+    const target =
+      selectedSlot && slots.find((slot) => slot.id === selectedSlot && slotEligible(slot.type, player.pos))
+        ? selectedSlot
+        : firstOpenSlot(lineup, player, state.slots)
+
+    if (existing && !selectedSlot) {
+      lineup[existing] = null
+      setLineup(lineup)
+      return
+    }
+    if (!target) {
+      setToast(`No open ${player.pos} slot`)
+      return
+    }
+    const displaced = lineup[target]
+    if (existing && existing !== target) {
+      lineup[existing] = displaced && displaced !== playerId ? displaced : null
+    }
+    lineup[target] = playerId
+    setLineup(lineup)
+    const nextOpen = slotInstances(state.slots).find((slot) => !lineup[slot.id])
+    setSelectedSlot(nextOpen?.id ?? null)
+    if (nextOpen) {
+      setPosFilter(nextOpen.type === 'FLEX' || nextOpen.type === 'SF' ? 'FLEX' : nextOpen.type)
+    } else {
+      setPosFilter('ALL')
+    }
+  }
+
+  const filteredPlayers = useMemo(() => {
+    const selected = selectedSlot ? slots.find((slot) => slot.id === selectedSlot) : null
+    const needle = query.trim().toLowerCase()
+    const rows = PLAYERS.filter((player) => {
+      if (selected && !slotEligible(selected.type, player.pos)) return false
+      if (posFilter === 'FLEX' && !['RB', 'WR', 'TE'].includes(player.pos)) return false
+      if (posFilter !== 'ALL' && posFilter !== 'FLEX' && player.pos !== posFilter) return false
+      if (!needle) return true
+      return (
+        player.name.toLowerCase().includes(needle) ||
+        player.team.toLowerCase().includes(needle) ||
+        teamLabel(player.team).toLowerCase().includes(needle)
+      )
+    })
+    rows.sort((a, b) => {
+      const pa = projections.get(a.id)
+      const pb = projections.get(b.id)
+      if (!pa || !pb) return 0
+      if (sortKey === 'ceiling') return pb.ceiling - pa.ceiling
+      if (sortKey === 'matchup') return (pb.oppRank ?? 0) - (pa.oppRank ?? 0)
+      return pb.points - pa.points
+    })
+    return rows
+  }, [query, posFilter, sortKey, projections, selectedSlot, slots])
+
+  const byeTeams = teamsOnBye(state.week)
+  const preset = detectPreset(state.slots)
+
+  async function copyText(text: string, ok: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setToast(ok)
+    } catch {
+      setToast('Copy failed')
+    }
+  }
+
+  function shareInput(): ShareCardInput {
+    const starters = slots.flatMap((slot) => {
+      const id = state.lineup[slot.id]
+      const proj = id ? projections.get(id) : null
+      if (!proj) return []
+      return [{ slot: slot.label, name: proj.player.name, pos: proj.player.pos, points: proj.points }]
+    }).sort((a, b) => b.points - a.points)
+    return {
+      week: state.week,
+      scoring: scoringLabel(state.scoring),
+      winProb: sim?.winProb ?? null,
+      verdict,
+      youScore: summary.projected,
+      oppScore: oppSummary.projected,
+      floor: summary.floor,
+      median: summary.median,
+      ceiling: summary.ceiling,
+      starters,
+      matchupUrl: publicMatchupUrl(new URL(shareUrl(state)).search),
+    }
+  }
+
+  async function challengeOpponent() {
+    await copyText(challengeText(shareInput()), 'Challenge copied for the group chat')
+  }
+
+  function openShareCard() {
+    setShareOpen(true)
+    window.requestAnimationFrame(() => {
+      if (shareCanvasRef.current) drawShareCard(shareCanvasRef.current, shareInput())
+    })
+  }
+
+  function applyImport(result: ImportResult) {
+    update((current) => {
+      current.slots = result.slots
+      current.scoring = result.scoring
+      current.lineup = result.lineup
+      current.opponent = remapLineup(current.opponent, result.slots)
+      return current
+    })
+    setImportOpen(false)
+    setBoard('you')
+    setMobileTab('lineup')
+    const extra = result.unmatched.length > 0 ? ` · ${result.unmatched.length} unmatched` : ''
+    setToast(`${result.source} imported${extra}`)
+  }
+
+  async function onEmailSubmit(event: FormEvent) {
+    event.preventDefault()
+    const value = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setToast('Enter a valid email')
+      return
+    }
+    try {
+      await submitEmailSignup(value)
+      setEmailSaved(true)
+      setToast('You are on the start/sit list')
+    } catch {
+      setEmailSaved(true)
+      setToast('Saved locally. The email endpoint can be wired in monetization.ts')
+    }
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="mark" aria-hidden="true">FF</span>
+          <div className="brand-copy">
+            <strong>
+              <span>Fantasy Football</span>
+              <span>Lineup Simulator</span>
+            </strong>
+            <em>2026 weekly projector</em>
+          </div>
+        </div>
+        <div className="week-strip" role="tablist" aria-label="NFL week" ref={weekStripRef}>
+          {Array.from({ length: 18 }, (_, index) => index + 1).map((week) => (
+            <button
+              key={week}
+              className={week === state.week ? 'week active' : 'week'}
+              onClick={() => update({ week })}
+            >
+              {week}
+            </button>
+          ))}
+        </div>
+        <div className="top-actions">
+          <div className="seg">
+            {(['ppr', 'half', 'standard'] as const).map((presetName) => (
+              <button
+                key={presetName}
+                className={state.scoring.preset === presetName ? 'on' : ''}
+                onClick={() =>
+                  update({
+                    scoring: { ...presetSettings(presetName), tePremium: state.scoring.tePremium },
+                  })
+                }
+              >
+                {presetName === 'ppr' ? 'PPR' : presetName === 'half' ? 'Half' : 'Std'}
+              </button>
+            ))}
+          </div>
+          <button
+            className={state.scoring.tePremium ? 'ghost on-toggle' : 'ghost'}
+            onClick={() => update({ scoring: { ...state.scoring, tePremium: !state.scoring.tePremium } })}
+          >
+            TE+
+          </button>
+          <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
+            Custom scoring
+          </button>
+          <button className="import-btn" onClick={() => setImportOpen(true)}>Import / Sync</button>
+          <button className="primary" onClick={() => setProOpen(true)}>Go Pro</button>
+        </div>
+      </header>
+
+      {scoringOpen && (
+        <ScoringPanel
+          scoring={state.scoring}
+          onChange={(scoring) => update({ scoring })}
+        />
+      )}
+
+      <section className="import-bar" aria-label="Import or sync your roster">
+        <div className="import-bar-copy">
+          <p className="eyebrow">No manual rebuild required</p>
+          <h2>Import / Sync Your Roster — ESPN, Sleeper & Yahoo</h2>
+          <p className="lede">Bring your real league roster in seconds. First-time visitors can skip building a team from scratch.</p>
+          <div className="platform-badges" aria-label="Supported platforms">
+            <span className="platform-badge espn">ESPN</span>
+            <span className="platform-badge sleeper">Sleeper</span>
+            <span className="platform-badge yahoo">Yahoo</span>
+          </div>
+        </div>
+        <button className="import-btn import-btn-lg" onClick={() => setImportOpen(true)}>
+          Import League / Roster
+        </button>
+      </section>
+
+      <section className="hero">
+        <div>
+          <p className="eyebrow">Week {state.week} · {scoringLabel(state.scoring)}</p>
+          <h1>Build any lineup. See the week before it happens.</h1>
+          <p className="lede">
+            {PLAYER_COUNT} real 2026 players, official byes, and defense-vs-position ranks.
+            {byeTeams.length > 0 ? ` On bye: ${byeTeams.join(', ')}.` : ' Every team plays this week.'}
+            {' '}No login required.
+          </p>
+          <div className="hero-actions" style={{ marginTop: 14 }}>
+            <button className="primary" onClick={openShareCard}>Share Result Card</button>
+            <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
+          </div>
+        </div>
+        {sim && verdict ? (
+          <div className="verdict-hero">
+            <WinGauge winProb={sim.winProb} tone={verdict.tone} />
+            <div>
+              <span className={`verdict-badge ${verdict.tone}`}>{verdict.label}</span>
+              <div className="scoreline">{pts(summary.projected)} vs {pts(oppSummary.projected)}</div>
+              <p className="lede">Win probability {pct(sim.winProb)} · Exp. margin {signed(sim.expectedMargin)}</p>
+              <div className="spread">
+                <RangeBar floor={summary.floor} median={summary.median} ceiling={summary.ceiling} />
+                <small>Floor {pts(summary.floor)} · Median {pts(summary.median)} · Ceiling {pts(summary.ceiling)}</small>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="hero-metrics">
+            <Metric label="Projected" value={pts(summary.projected)} accent />
+            <Metric label="Floor 15%" value={pts(summary.floor)} />
+            <Metric label="Median" value={pts(summary.median)} />
+            <Metric label="Ceiling 85%" value={pts(summary.ceiling)} />
+          </div>
+        )}
+      </section>
+
+      <nav className="mobile-tabs">
+        {([
+          ['lineup', 'Lineup'],
+          ['players', 'Players'],
+          ['outlook', 'Outlook'],
+          ['matchup', 'H2H'],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            className={mobileTab === id ? 'on' : ''}
+            onClick={() => {
+              setMobileTab(id)
+              window.requestAnimationFrame(() => {
+                document.querySelector('.mobile-tabs')?.scrollIntoView({ block: 'start' })
+              })
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <main className="layout">
+        <section className={`panel lineup-panel ${mobileTab === 'lineup' ? 'show' : ''}`}>
+          <div className="panel-head">
+            <div>
+              <h2>{board === 'you' ? 'Your lineup' : 'Opponent lineup'}</h2>
+              <p>{rosterSummary(state.slots)}</p>
+            </div>
+            <div className="seg compact">
+              <button className={board === 'you' ? 'on' : ''} onClick={() => setBoard('you')}>You</button>
+              <button className={board === 'opp' ? 'on' : ''} onClick={() => setBoard('opp')}>Opp</button>
+            </div>
+          </div>
+
+          <div className="quick-row">
+            <button
+              className="primary"
+              onClick={() => {
+                const filled = autoFillLineup(state.slots, projections, board === 'opp' ? new Set(youIds) : new Set())
+                setLineup(filled)
+                setSelectedSlot(null)
+                setPosFilter('ALL')
+                setToast(board === 'you' ? 'Best lineup loaded' : 'Opponent lineup generated')
+              }}
+            >
+              {board === 'you' ? 'Auto-fill best lineup' : 'Auto-generate opponent'}
+            </button>
+            <button className="ghost" onClick={() => setLineup(emptyLineup(state.slots))}>Clear</button>
+            <button className="ghost" onClick={() => setSlotsOpen((open) => !open)}>Roster slots</button>
+            <button className="import-btn" onClick={() => setImportOpen(true)}>Import / Sync</button>
+          </div>
+
+          {slotsOpen && (
+            <RosterPanel
+              slots={state.slots}
+              preset={preset}
+              onPreset={(name) => applySlots({ ...ROSTER_PRESETS[name] })}
+              onChange={changeSlotCount}
+              onReset={() => applySlots({ ...DEFAULT_SLOTS })}
+            />
+          )}
+
+          {summary.byes > 0 && board === 'you' && (
+            <div className="bye-banner">Swap warning: {summary.byes} starter{summary.byes === 1 ? '' : 's'} on BYE this week, projected 0.0.</div>
+          )}
+
+          <div className="slot-list">
+            {slots.map((slot) => {
+              const id = activeLineup[slot.id]
+              const proj = id ? projections.get(id) : null
+              return (
+                <button
+                  key={slot.id}
+                  className={`slot ${selectedSlot === slot.id ? 'selected' : ''} ${proj?.bye ? 'bye' : ''}`}
+                  onClick={() => {
+                    setSelectedSlot(slot.id)
+                    setPosFilter(slot.type === 'FLEX' || slot.type === 'SF' ? 'FLEX' : slot.type)
+                    setMobileTab('players')
+                  }}
+                >
+                  <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
+                  {proj ? (
+                    <>
+                      <span className="slot-player">
+                        <PosPill pos={proj.player.pos} />
+                        <span>
+                          <b>{proj.player.name}</b>
+                          <small>{proj.player.team} · {proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos}</small>
+                        </span>
+                      </span>
+                      <span className="slot-meta">
+                        {proj.bye ? (
+                          <em className="badge tough">BYE · swap</em>
+                        ) : (
+                          <em className={`badge ${proj.grade?.toLowerCase()}`}>{proj.grade} · {matchupText(proj)}</em>
+                        )}
+                        <strong>{pts(proj.points)}</strong>
+                      </span>
+                    </>
+                  ) : (
+                    <span className="slot-empty">Tap to add {slot.label}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="share-row">
+            <button className="primary" onClick={openShareCard}>Share Result Card</button>
+            <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
+            <button className="ghost" onClick={() => copyText(shareUrl(state), 'Share link copied')}>
+              Copy share link
+            </button>
+          </div>
+        </section>
+
+        <section className={`panel pool-panel ${mobileTab === 'players' ? 'show' : ''}`}>
+          <div className="panel-head">
+            <div>
+              <h2>Player pool</h2>
+              <p>{filteredPlayers.length} shown · {SKILL_COUNT} skill players</p>
+            </div>
+            <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
+              <option value="proj">Projected pts</option>
+              <option value="ceiling">Ceiling</option>
+              <option value="matchup">Matchup</option>
+            </select>
+          </div>
+          <input
+            className="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search player or team"
+          />
+          <div className="filters">
+            {POS_FILTERS.map((filter) => (
+              <button
+                key={filter}
+                className={`${posFilter === filter ? 'on' : ''} ${filter !== 'ALL' ? `pos-${positionClass(filter)}` : ''}`.trim()}
+                onClick={() => setPosFilter(filter)}
+              >
+                {filter === 'DST' ? 'D/ST' : filter}
+              </button>
+            ))}
+          </div>
+          <div className="player-list">
+            {filteredPlayers.map((player) => {
+              const proj = projections.get(player.id)
+              if (!proj) return null
+              const inYou = findSlotForPlayer(state.lineup, player.id, state.slots)
+              const inOpp = findSlotForPlayer(state.opponent, player.id, state.slots)
+              return (
+                <button key={player.id} className="player-row" onClick={() => assignPlayer(player.id)}>
+                  <PosPill pos={player.pos} />
+                  <span className="who">
+                    <b>{player.name}</b>
+                    <small>{player.team} · {player.pos === 'DST' ? 'D/ST' : player.pos}</small>
+                  </span>
+                  <span className="match">
+                    {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupText(proj)}</em>}
+                  </span>
+                  <span className="nums">
+                    <strong>{pts(proj.points)}</strong>
+                    <small>ceil {pts(proj.ceiling)}</small>
+                  </span>
+                  <span className="add">{inYou || inOpp ? 'In' : '+'}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      </main>
+
+      <section className={`panel outlook ${mobileTab === 'outlook' || mobileTab === 'lineup' ? 'show-desktop' : ''} ${mobileTab === 'outlook' ? 'show' : ''}`}>
+        <div className="panel-head">
+          <div>
+            <h2>Weekly outlook</h2>
+            <p>{summary.filled}/{summary.slots} slots filled</p>
+          </div>
+        </div>
+        <div className="pos-bars">
+          {(Object.entries(summary.byPos) as [Position, number][])
+            .filter(([, value]) => value > 0)
+            .map(([pos, value]) => (
+              <div key={pos} className="pos-bar">
+                <span>{pos === 'DST' ? 'D/ST' : pos}</span>
+                <div><i style={{ width: `${Math.min(100, (value / Math.max(summary.projected, 1)) * 100)}%` }} /></div>
+                <b>{pts(value)}</b>
+              </div>
+            ))}
+        </div>
+        <div className="breakdown">
+          {slots.map((slot) => {
+            const id = state.lineup[slot.id]
+            const proj = id ? projections.get(id) : null
+            if (!proj) return null
+            const open = expanded === slot.id
+            return (
+              <article key={slot.id} className="break-card">
+                <button className="break-head" onClick={() => setExpanded(open ? null : slot.id)}>
+                  <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
+                  <b>{proj.player.name}</b>
+                  <RangeBar floor={proj.floor} median={proj.median} ceiling={proj.ceiling} />
+                  <strong>{pts(proj.points)}</strong>
+                </button>
+                {open && (
+                  <div className="stat-grid">
+                    {proj.bye ? (
+                      <p>On bye in Week {state.week}. Projection is 0.0 until you swap this player.</p>
+                    ) : (
+                      <StatBits proj={proj} />
+                    )}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className={`panel matchup ${mobileTab === 'matchup' ? 'show' : ''}`}>
+        <div className="panel-head">
+          <div>
+            <h2>Head-to-head simulator</h2>
+            <p>10,000 client-side trials · same week, same roster slots</p>
+          </div>
+          <button
+            className="primary"
+            onClick={() => {
+              if (oppIds.length === 0) {
+                setLineup(autoFillLineup(state.slots, projections, new Set(youIds)), 'opp')
+              }
+              setSimSeed((seed) => seed + 1)
+              setToast('Simulation refreshed')
+            }}
+          >
+            Run 10,000 trials
+          </button>
+        </div>
+        <div className="h2h-grid">
+          <div>
+            <span>You</span>
+            <strong>{pts(summary.projected)}</strong>
+            <small>Floor {pts(summary.floor)} · Ceil {pts(summary.ceiling)}</small>
+          </div>
+          <div className="h2h-mid">
+            {sim && verdict ? (
+              <>
+                <span className={`verdict-badge ${verdict.tone}`}>{verdict.label}</span>
+                <b>{pct(sim.winProb)}</b>
+                <span>win probability</span>
+                <small>Exp. margin {signed(sim.expectedMargin)}</small>
+              </>
+            ) : (
+              <span>Fill both lineups to simulate</span>
+            )}
+          </div>
+          <div>
+            <span>Opponent</span>
+            <strong>{pts(oppSummary.projected)}</strong>
+            <small>Floor {pts(oppSummary.floor)} · Ceil {pts(oppSummary.ceiling)}</small>
+          </div>
+        </div>
+        {sim && (
+        <>
+          <div className="legend">
+            <span><i className="you" /> You</span>
+            <span><i className="opp" /> Opponent</span>
+          </div>
+          <DistChart sim={sim} />
+        </>
+      )}
+        <div className="quick-row">
+          <button
+            className="ghost"
+            onClick={() => {
+              setBoard('opp')
+              setMobileTab('lineup')
+              setLineup(autoFillLineup(state.slots, projections, new Set(youIds)), 'opp')
+            }}
+          >
+            Auto-generate opponent
+          </button>
+          <button className="ghost" onClick={() => setLineup(emptyLineup(state.slots), 'opp')}>Clear opponent</button>
+          <button className="primary" onClick={openShareCard}>Share Result Card</button>
+          <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
+        </div>
+        <div className="slot-list" style={{ marginTop: 12 }}>
+          {slots.map((slot) => {
+            const you = state.lineup[slot.id] ? projections.get(state.lineup[slot.id] as string) : null
+            const opp = state.opponent[slot.id] ? projections.get(state.opponent[slot.id] as string) : null
+            if (!you && !opp) return null
+            return (
+              <div key={slot.id} className="slot">
+                <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
+                <span className="slot-player">
+                  {you && <PosPill pos={you.player.pos} />}
+                  <span>
+                    <b>{you?.player.name ?? '—'} vs {opp?.player.name ?? '—'}</b>
+                    <small>{you ? pts(you.points) : '0.0'} · {opp ? pts(opp.points) : '0.0'}</small>
+                  </span>
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      {monetization.partner.enabled && monetization.partner.mode === 'live' && (
+        <aside className="partner-card">
+          <div>
+            <p className="eyebrow">{monetization.partner.live.eyebrow}</p>
+            <h2>{monetization.partner.live.title}</h2>
+            <p className="lede">{monetization.partner.live.body}</p>
+          </div>
+          {monetization.partner.live.href ? (
+            <a className="ghost link-btn" href={monetization.partner.live.href} target="_blank" rel="noreferrer sponsored">
+              {monetization.partner.live.cta}
+            </a>
+          ) : (
+            <span className="ghost">{monetization.partner.live.cta}</span>
+          )}
+        </aside>
+      )}
+
+      {monetization.partner.enabled && monetization.partner.mode === 'invite' && (
+        <aside className="partner-card sponsor-invite">
+          <div>
+            <p className="eyebrow">{monetization.partner.invite.badge}</p>
+            <h2>{monetization.partner.invite.headline}</h2>
+            <p className="lede">{monetization.partner.invite.pitch}</p>
+            <ul className="sponsor-benefits">
+              {monetization.partner.invite.benefits.map((benefit) => (
+                <li key={benefit}>{benefit}</li>
+              ))}
+            </ul>
+          </div>
+          <button className="import-btn" onClick={() => setSponsorOpen(true)}>
+            {monetization.partner.invite.cta}
+          </button>
+        </aside>
+      )}
+
+      <section className="email-bar">
+        <div>
+          <h2>Get weekly 2026 start/sit edges & bye-week alerts</h2>
+          <p className="lede">Optional. The simulator stays fully usable without an email.</p>
+        </div>
+        {emailSaved ? (
+          <p className="lede">You are subscribed on this device.</p>
+        ) : (
+          <form className="email-form" onSubmit={(event) => void onEmailSubmit(event)}>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+              aria-label="Email for weekly start/sit edges"
+            />
+            <button className="primary" type="submit">Notify me</button>
+          </form>
+        )}
+      </section>
+
+      <section className="method-strip">
+        <div>
+          <h2>Trust & methodology</h2>
+          <p className="lede">10,000-trial Monte Carlo · official 2026 18-week schedule · matchup variance model</p>
+        </div>
+        <button className="ghost" onClick={() => setMethodOpen((open) => !open)}>
+          {methodOpen ? 'Hide details' : 'How projections work'}
+        </button>
+        {methodOpen && (
+          <div className="method-pop">
+            Each starter is scored from a 2026 stat baseline, then scaled by defense-vs-position rank.
+            Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
+            share of 10,000 Monte Carlo trials your lineup wins. Bye weeks follow the official 2026 18-week NFL schedule.
+            Sleeper, ESPN, and Yahoo imports only read roster data you request.
+          </div>
+        )}
+      </section>
+
+      <footer>
+        2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.
+        League import uses Sleeper’s public API, ESPN’s fantasy reads API, and Yahoo paste/OAuth wiring.
+        Slot counts, scoring, week, and both lineups persist in the URL and local storage. Core simulator is free.
+      </footer>
+      {toast && <div className="toast">{toast}</div>}
+
+      {importOpen && (
+        <ImportModal
+          slots={state.slots}
+          scoring={state.scoring}
+          onClose={() => setImportOpen(false)}
+          onImport={applyImport}
+        />
+      )}
+      {proOpen && (
+        <ProModal
+          onClose={() => setProOpen(false)}
+          onWaitlist={() => {
+            setProOpen(false)
+            document.querySelector('.email-bar')?.scrollIntoView({ behavior: 'smooth' })
+          }}
+        />
+      )}
+      {sponsorOpen && (
+        <SponsorModal
+          onClose={() => setSponsorOpen(false)}
+          onSubmitted={() => setToast('Partnership inquiry saved')}
+        />
+      )}
+      {shareOpen && (
+        <div className="modal-backdrop" onClick={() => setShareOpen(false)} role="presentation">
+          <div className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(event) => event.stopPropagation()}>
+            <div className="panel-head">
+              <div>
+                <h2 id="share-title">Share Result Card</h2>
+                <p>Download a sharp PNG, post the win probability to X, or challenge a league mate.</p>
+              </div>
+              <button className="ghost" onClick={() => setShareOpen(false)}>Close</button>
+            </div>
+            <canvas ref={shareCanvasRef} className="share-preview" />
+            <div className="quick-row">
+              <button
+                className="primary"
+                onClick={() => {
+                  if (!shareCanvasRef.current) return
+                  drawShareCard(shareCanvasRef.current, shareInput())
+                  downloadCanvas(shareCanvasRef.current, `lineup-simulator-week-${state.week}.png`)
+                  setToast('Result card downloaded')
+                }}
+              >
+                Download PNG
+              </button>
+              <button className="ghost" onClick={() => copyText(sharePostText(shareInput()), 'X post copied')}>
+                Copy X Post
+              </button>
+              <a className="primary link-btn" href={xIntentUrl(sharePostText(shareInput()))} target="_blank" rel="noreferrer">
+                Share to X
+              </a>
+              <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
+            </div>
+            <p className="share-copy">{sharePostText(shareInput())}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Metric({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
+  return (
+    <div className={accent ? 'metric accent' : 'metric'}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  )
+}
+
+function WinGauge({ winProb, tone }: { winProb: number; tone: 'good' | 'caution' | 'bad' }) {
+  const radius = 68
+  const circ = 2 * Math.PI * radius
+  const offset = circ * (1 - Math.max(0, Math.min(1, winProb)))
+  return (
+    <div className="gauge" aria-label={`Win probability ${pct(winProb)}`}>
+      <svg viewBox="0 0 168 168">
+        <circle className="track" cx="84" cy="84" r={radius} />
+        <circle className={`fill ${tone}`} cx="84" cy="84" r={radius} strokeDasharray={circ} strokeDashoffset={offset} />
+      </svg>
+      <div className="gauge-label">
+        <div>
+          <b>{pct(winProb)}</b>
+          <span>win probability</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function RosterPanel({
+  slots,
+  preset,
+  onPreset,
+  onChange,
+  onReset,
+}: {
+  slots: SlotCounts
+  preset: RosterPreset
+  onPreset: (name: Exclude<RosterPreset, 'custom'>) => void
+  onChange: (type: SlotType, delta: number) => void
+  onReset: () => void
+}) {
+  return (
+    <div className="roster-panel">
+      <div className="roster-presets">
+        {([
+          ['standard', 'Standard 9-slot'],
+          ['threeWr', '3-WR'],
+          ['twoFlex', '2-FLEX'],
+          ['superflex', 'Superflex'],
+        ] as const).map(([id, label]) => (
+          <button key={id} className={preset === id ? 'on' : ''} onClick={() => onPreset(id)}>
+            {label}
+          </button>
+        ))}
+        <button className="ghost" onClick={onReset}>Reset</button>
+      </div>
+      <div className="steppers">
+        {SLOT_TYPES.map((type) => (
+          <div key={type} className="stepper">
+            <div>
+              <b>{SLOT_TYPE_LABELS[type]}</b>
+              <small>{SLOT_TYPE_HINTS[type]}</small>
+            </div>
+            <div className="step-controls">
+              <button onClick={() => onChange(type, -1)} aria-label={`Remove ${SLOT_TYPE_LABELS[type]}`}>−</button>
+              <strong>{slots[type]}</strong>
+              <button onClick={() => onChange(type, 1)} aria-label={`Add ${SLOT_TYPE_LABELS[type]}`}>+</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ScoringPanel({
+  scoring,
+  onChange,
+}: {
+  scoring: ScoringSettings
+  onChange: (scoring: ScoringSettings) => void
+}) {
+  function set<K extends keyof ScoringSettings>(key: K, value: ScoringSettings[K]) {
+    onChange({ ...scoring, preset: 'custom', [key]: value })
+  }
+  const fields: [keyof ScoringSettings, string, number][] = [
+    ['passYd', 'Pass yd', 0.01],
+    ['passTD', 'Pass TD', 1],
+    ['passINT', 'INT', 1],
+    ['rushYd', 'Rush yd', 0.01],
+    ['rushTD', 'Rush TD', 1],
+    ['recYd', 'Rec yd', 0.01],
+    ['recTD', 'Rec TD', 1],
+    ['rec', 'PPR', 0.5],
+    ['fum', 'Fumble', 1],
+  ]
+  return (
+    <section className="panel scoring-panel">
+      <div className="panel-head">
+        <div>
+          <h2>Custom scoring</h2>
+          <p>Every projection recalculates instantly</p>
+        </div>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={scoring.tePremium}
+            onChange={(event) => onChange({ ...scoring, tePremium: event.target.checked })}
+          />
+          TE premium (+{scoring.teBonus})
+        </label>
+      </div>
+      <div className="score-grid">
+        {fields.map(([key, label, step]) => (
+          <label key={String(key)}>
+            {label}
+            <input
+              type="number"
+              step={step}
+              value={Number(scoring[key])}
+              onChange={(event) => set(key, Number(event.target.value) as never)}
+            />
+          </label>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function RangeBar({ floor, median, ceiling }: { floor: number; median: number; ceiling: number }) {
+  const max = Math.max(ceiling, 1)
+  return (
+    <span className="range">
+      <i style={{ left: `${(floor / max) * 100}%`, width: `${Math.max(4, ((ceiling - floor) / max) * 100)}%` }} />
+      <b style={{ left: `${(median / max) * 100}%` }} />
+    </span>
+  )
+}
+
+function StatBits({ proj }: { proj: PlayerProjection }) {
+  const s = proj.stats
+  const pos = proj.player.pos
+  const items: [string, string][] = []
+  if (pos === 'QB' || s.passYds > 0) {
+    items.push(['Pass yds', pts(s.passYds, 0)], ['Pass TD', pts(s.passTD)], ['INT', pts(s.passINT)])
+  }
+  if (pos !== 'K' && pos !== 'DST') {
+    items.push(['Rush yds', pts(s.rushYds, 0)], ['Rush TD', pts(s.rushTD)])
+    items.push(['Rec', pts(s.rec)], ['Rec yds', pts(s.recYds, 0)], ['Rec TD', pts(s.recTD)])
+  }
+  if (pos === 'K') {
+    items.push(['FG 0-39', pts(s.fgShort)], ['FG 40-49', pts(s.fgMid)], ['FG 50+', pts(s.fgLong)], ['XP', pts(s.xp)])
+  }
+  if (pos === 'DST') {
+    items.push(['Sacks', pts(s.sacks)], ['INT', pts(s.dstInt)], ['FR', pts(s.dstFR)], ['PA', pts(s.ptsAllowed, 0)])
+  }
+  items.push(['Matchup', `${proj.factor.toFixed(2)}x`], ['Floor', pts(proj.floor)], ['Ceiling', pts(proj.ceiling)])
+  return (
+    <>
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <span>{label}</span>
+          <b>{value}</b>
+        </div>
+      ))}
+    </>
+  )
+}
+
+function DistChart({ sim }: { sim: NonNullable<ReturnType<typeof runHeadToHead>> }) {
+  const first = sim.youHist.findIndex((value, index) => value + sim.oppHist[index] > 0)
+  const last = [...sim.youHist].map((value, index) => value + sim.oppHist[index]).reduce((acc, value, index) => (value > 0 ? index : acc), 0)
+  const start = Math.max(0, first)
+  const end = Math.max(start, last)
+  const you = sim.youHist.slice(start, end + 1)
+  const opp = sim.oppHist.slice(start, end + 1)
+  const max = Math.max(...you, ...opp, 1)
+  const width = 640
+  const height = 196
+  const gap = 6
+  const barW = (width - 24 - gap * you.length) / Math.max(you.length, 1)
+  const axisStart = sim.binStart + start * sim.binSize
+  const axisEnd = sim.binStart + (end + 1) * sim.binSize
+  return (
+    <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Overlapping score distribution">
+      {you.map((value, index) => {
+        const h = (value / max) * 140
+        const oh = (opp[index] / max) * 140
+        const x = 12 + index * (barW + gap)
+        return (
+          <g key={index}>
+            <rect x={x} y={150 - oh} width={barW} height={oh} rx="3" fill="#00FFF9" opacity="0.45" />
+            <rect x={x} y={150 - h} width={barW} height={h} rx="3" fill="#34d399" opacity="0.55" />
+          </g>
+        )
+      })}
+      <text x="12" y="180" fill="#c5d0de" fontSize="14">
+        {Math.round(axisStart)} pts
+      </text>
+      <text x={width - 86} y="180" fill="#c5d0de" fontSize="14">
+        {Math.round(axisEnd)} pts
+      </text>
+    </svg>
+  )
+}

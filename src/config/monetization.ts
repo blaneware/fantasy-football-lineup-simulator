@@ -9,9 +9,16 @@
  *   POST JSON `{ "email": "you@example.com", "source": "lineup-simulator" }`.
  *   Leave it empty to keep signups on-device only.
  *
- * Featured partner:
- *   Replace `partner.href` with an affiliate / sponsorship URL.
+ * Partner slot:
+ *   `partner.mode = "invite"` shows the open sponsorship invite.
+ *   `partner.mode = "live"` swaps in a signed partner banner using `partner.live`.
  *   Set `partner.enabled` to false to hide the slot.
+ *
+ * Sponsor inquiries:
+ *   Set `sponsorEndpoint` to a webhook that accepts the inquiry JSON.
+ *   `sponsorContactUrl` can point at a hosted form if you prefer.
+ *   `sponsorEmail` is owner-only wiring and is never rendered on the page.
+ *   Leave all three empty to keep inquiries on-device with a local confirmation.
  *
  * Go Pro:
  *   Set `pro.checkoutUrl` to a Stripe Payment Link.
@@ -20,13 +27,27 @@
 export const monetization = {
   emailEndpoint: '',
   emailStorageKey: 'ffls-start-sit-email-v1',
+  sponsorEndpoint: '',
+  sponsorContactUrl: '',
+  sponsorEmail: '',
+  sponsorStorageKey: 'ffls-sponsor-inquiry-v1',
   partner: {
     enabled: true,
-    eyebrow: 'Sponsored',
-    title: 'Featured Partner',
-    body: 'A weekly DFS slate or sportsbook offer can live here. Swap in your partner name, perk, and affiliate URL.',
-    cta: 'View partner offer',
-    href: '',
+    mode: 'invite' as 'invite' | 'live',
+    invite: {
+      badge: 'PARTNERSHIP OPPORTUNITY',
+      headline: 'Become Our Official Sportsbook or DFS Partner',
+      pitch:
+        'Put your brand where engaged fantasy football managers make weekly start/sit, lineup, and roster-import decisions all season long.',
+      cta: 'Partner With Us',
+    },
+    live: {
+      eyebrow: 'Sponsored',
+      title: 'Official Partner',
+      body: 'A signed sportsbook, DFS, or fantasy brand offer can live here.',
+      cta: 'View partner offer',
+      href: '',
+    },
   },
   pro: {
     priceLabel: '$29/season',
@@ -42,3 +63,13 @@ export const monetization = {
 } as const
 
 export type MonetizationConfig = typeof monetization
+export type PartnershipInterest = 'Sportsbook' | 'DFS' | 'Fantasy Tool' | 'Brand Sponsor'
+
+export interface SponsorInquiry {
+  name: string
+  company: string
+  email: string
+  interest: PartnershipInterest
+  message: string
+  savedAt: number
+}

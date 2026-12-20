@@ -475,6 +475,19 @@ textarea { min-height: 140px; resize: vertical; }
 .email-form input { flex: 1; }
 .partner-card { background: linear-gradient(180deg, rgba(19, 27, 56, 0.98), rgba(10, 18, 44, 0.98)); }
 .partner-card .eyebrow { color: var(--amber); }
+.sponsor-invite {
+  border-color: #1d6d78;
+  background:
+    radial-gradient(420px 160px at 100% 0%, rgba(0, 255, 249, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(19, 27, 56, 0.98), rgba(10, 18, 44, 0.98));
+}
+.sponsor-invite h2 { font-size: clamp(20px, 2.4vw, 26px); letter-spacing: -0.03em; }
+.sponsor-form, .sponsor-confirm { display: grid; gap: 10px; }
+.sponsor-form textarea { min-height: 110px; }
+.sponsor-modal .panel-head { align-items: flex-start; }
+.sponsor-modal .panel-head > div { min-width: 0; flex: 1; }
+.sponsor-modal .panel-head p { white-space: normal; }
+.sponsor-modal .panel-head .ghost { flex: 0 0 auto; }
 .method-strip { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
 .method-pop {
   margin-top: 10px;
@@ -589,5 +602,6 @@ footer {
   .panel-head p { white-space: normal; }
   .primary, .ghost, .import-btn, .week, .choice, .link-btn { min-height: 44px; }
   .email-form { flex-direction: column; }
+  .sponsor-invite .import-btn { width: 100%; }
   .gauge { margin: 0 auto; }
 }

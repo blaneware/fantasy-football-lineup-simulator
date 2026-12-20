@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ImportModal, type ImportResult } from './components/ImportModal'
 import { ProModal } from './components/ProModal'
+import { SponsorModal } from './components/SponsorModal'
 import { monetization } from './config/monetization'
 import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
 import { teamsOnBye } from './data/schedule'
@@ -86,6 +87,7 @@ export default function App() {
   const [simSeed, setSimSeed] = useState(2026)
   const [importOpen, setImportOpen] = useState(false)
   const [proOpen, setProOpen] = useState(false)
+  const [sponsorOpen, setSponsorOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [methodOpen, setMethodOpen] = useState(false)
   const [email, setEmail] = useState('')
@@ -710,20 +712,33 @@ export default function App() {
         </div>
       </section>
 
-      {monetization.partner.enabled && (
+      {monetization.partner.enabled && monetization.partner.mode === 'live' && (
         <aside className="partner-card">
           <div>
-            <p className="eyebrow">{monetization.partner.eyebrow}</p>
-            <h2>{monetization.partner.title}</h2>
-            <p className="lede">{monetization.partner.body}</p>
+            <p className="eyebrow">{monetization.partner.live.eyebrow}</p>
+            <h2>{monetization.partner.live.title}</h2>
+            <p className="lede">{monetization.partner.live.body}</p>
           </div>
-          {monetization.partner.href ? (
-            <a className="ghost link-btn" href={monetization.partner.href} target="_blank" rel="noreferrer sponsored">
-              {monetization.partner.cta}
+          {monetization.partner.live.href ? (
+            <a className="ghost link-btn" href={monetization.partner.live.href} target="_blank" rel="noreferrer sponsored">
+              {monetization.partner.live.cta}
             </a>
           ) : (
-            <span className="ghost">{monetization.partner.cta}</span>
+            <span className="ghost">{monetization.partner.live.cta}</span>
           )}
+        </aside>
+      )}
+
+      {monetization.partner.enabled && monetization.partner.mode === 'invite' && (
+        <aside className="partner-card sponsor-invite">
+          <div>
+            <p className="eyebrow">{monetization.partner.invite.badge}</p>
+            <h2>{monetization.partner.invite.headline}</h2>
+            <p className="lede">{monetization.partner.invite.pitch}</p>
+          </div>
+          <button className="import-btn" onClick={() => setSponsorOpen(true)}>
+            {monetization.partner.invite.cta}
+          </button>
         </aside>
       )}
 
@@ -788,6 +803,12 @@ export default function App() {
             setProOpen(false)
             document.querySelector('.email-bar')?.scrollIntoView({ behavior: 'smooth' })
           }}
+        />
+      )}
+      {sponsorOpen && (
+        <SponsorModal
+          onClose={() => setSponsorOpen(false)}
+          onSubmitted={() => setToast('Partnership inquiry saved')}
         />
       )}
       {shareOpen && (

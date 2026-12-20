@@ -19,4 +19,4 @@ The core simulator is free and needs no login. Built-in player pool, official 20
 
 ## Monetization hooks
 
-Edit `src/config/monetization.ts` to set the email endpoint, featured partner URL, and Pro checkout / waitlist links. The weekly simulator stays free.
+Edit `src/config/monetization.ts` to set the email endpoint, Pro checkout / waitlist links, and sponsor inquiry webhook. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner. The weekly simulator stays free.

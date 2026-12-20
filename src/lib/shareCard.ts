@@ -1,6 +1,9 @@
 import { pts, pct } from './format'
 import type { Verdict } from './verdict'
 
+export const PUBLIC_APP_URL = 'https://lineup-simulator.apps.grok.bot'
+export const SHARE_HASHTAGS = '#FantasyFootball #StartSit #FantasyFootballSimulator'
+
 export interface ShareCardInput {
   week: number
   scoring: string
@@ -12,6 +15,7 @@ export interface ShareCardInput {
   median: number
   ceiling: number
   starters: { slot: string; name: string; pos: string; points: number }[]
+  matchupUrl: string
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -31,9 +35,13 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   return lines
 }
 
+export function publicMatchupUrl(search = window.location.search): string {
+  return `${PUBLIC_APP_URL}/${search}`
+}
+
 export function drawShareCard(canvas: HTMLCanvasElement, input: ShareCardInput): void {
-  const width = 1200
-  const height = 675
+  const width = 2400
+  const height = 1350
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')
@@ -42,59 +50,74 @@ export function drawShareCard(canvas: HTMLCanvasElement, input: ShareCardInput):
   ctx.fillStyle = '#05091D'
   ctx.fillRect(0, 0, width, height)
   ctx.fillStyle = '#131B38'
-  roundRect(ctx, 36, 36, width - 72, height - 72, 28)
+  roundRect(ctx, 56, 56, width - 112, height - 112, 48)
   ctx.fill()
   ctx.strokeStyle = '#2A3A66'
-  ctx.lineWidth = 2
+  ctx.lineWidth = 4
   ctx.stroke()
 
   ctx.fillStyle = '#00FFF9'
-  ctx.font = '700 22px Outfit, sans-serif'
-  ctx.fillText('FANTASY FOOTBALL LINEUP SIMULATOR', 72, 92)
+  ctx.font = '700 40px Outfit, sans-serif'
+  ctx.fillText('FANTASY FOOTBALL LINEUP SIMULATOR', 120, 160)
 
   ctx.fillStyle = '#93A4C7'
-  ctx.font = '500 20px Outfit, sans-serif'
-  ctx.fillText(`2026 Week ${input.week}  ·  ${input.scoring}`, 72, 126)
+  ctx.font = '500 34px Outfit, sans-serif'
+  ctx.fillText(`2026 Week ${input.week}  ·  ${input.scoring}  ·  10,000 sims`, 120, 214)
 
   ctx.fillStyle = '#F4F7FF'
-  ctx.font = '700 54px Outfit, sans-serif'
-  const headline = input.verdict ? input.verdict.label : 'Lineup locked'
-  ctx.fillText(headline, 72, 196)
+  ctx.font = '700 84px Outfit, sans-serif'
+  ctx.fillText(input.verdict ? input.verdict.label : 'Lineup locked', 120, 330)
 
-  ctx.fillStyle = input.verdict?.tone === 'bad' ? '#fb7185' : input.verdict?.tone === 'caution' ? '#fbbf24' : '#34d399'
-  ctx.font = '700 84px "IBM Plex Mono", monospace'
-  ctx.fillText(input.winProb == null ? '—' : pct(input.winProb), 72, 292)
+  const winColor = input.verdict?.tone === 'bad' ? '#fb7185' : input.verdict?.tone === 'caution' ? '#fbbf24' : '#34d399'
+  ctx.fillStyle = winColor
+  ctx.font = '700 148px "IBM Plex Mono", monospace'
+  ctx.fillText(input.winProb == null ? '—' : pct(input.winProb), 120, 500)
   ctx.fillStyle = '#93A4C7'
-  ctx.font = '500 22px Outfit, sans-serif'
-  ctx.fillText('win probability', 72, 326)
+  ctx.font = '500 36px Outfit, sans-serif'
+  ctx.fillText('win probability', 120, 556)
+
+  const barX = 120
+  const barY = 590
+  const barW = 980
+  ctx.fillStyle = '#1b2748'
+  roundRect(ctx, barX, barY, barW, 28, 14)
+  ctx.fill()
+  if (input.winProb != null) {
+    ctx.fillStyle = winColor
+    roundRect(ctx, barX, barY, Math.max(28, barW * input.winProb), 28, 14)
+    ctx.fill()
+  }
 
   ctx.fillStyle = '#F4F7FF'
-  ctx.font = '700 36px "IBM Plex Mono", monospace'
-  ctx.fillText(`${pts(input.youScore)}  vs  ${pts(input.oppScore)}`, 72, 386)
+  ctx.font = '700 64px "IBM Plex Mono", monospace'
+  ctx.fillText(`${pts(input.youScore)}  vs  ${pts(input.oppScore)}`, 120, 710)
   ctx.fillStyle = '#93A4C7'
-  ctx.font = '500 20px Outfit, sans-serif'
-  ctx.fillText(`Floor ${pts(input.floor)}   Median ${pts(input.median)}   Ceiling ${pts(input.ceiling)}`, 72, 420)
+  ctx.font = '500 32px Outfit, sans-serif'
+  ctx.fillText(`Floor ${pts(input.floor)}    Median ${pts(input.median)}    Ceiling ${pts(input.ceiling)}`, 120, 768)
 
   ctx.fillStyle = '#00FFF9'
-  ctx.font = '700 18px Outfit, sans-serif'
-  ctx.fillText('TOP STARTERS', 700, 168)
-  ctx.font = '500 22px Outfit, sans-serif'
+  ctx.font = '700 30px Outfit, sans-serif'
+  ctx.fillText('TOP STARTERS', 1280, 250)
   input.starters.slice(0, 8).forEach((starter, index) => {
-    const y = 210 + index * 42
+    const y = 320 + index * 78
     ctx.fillStyle = '#93A4C7'
-    ctx.fillText(starter.slot, 700, y)
+    ctx.font = '600 30px Outfit, sans-serif'
+    ctx.fillText(starter.slot, 1280, y)
     ctx.fillStyle = '#F4F7FF'
-    const name = wrapText(ctx, starter.name, 280)[0] ?? starter.name
-    ctx.fillText(name, 790, y)
+    ctx.font = '600 34px Outfit, sans-serif'
+    const name = wrapText(ctx, starter.name, 620)[0] ?? starter.name
+    ctx.fillText(name, 1480, y)
     ctx.fillStyle = '#00FFF9'
-    ctx.font = '600 22px "IBM Plex Mono", monospace'
-    ctx.fillText(pts(starter.points), 1088, y)
-    ctx.font = '500 22px Outfit, sans-serif'
+    ctx.font = '700 34px "IBM Plex Mono", monospace'
+    ctx.fillText(pts(starter.points), 2140, y)
   })
 
   ctx.fillStyle = '#93A4C7'
-  ctx.font = '500 18px Outfit, sans-serif'
-  ctx.fillText('Simulated with a 10,000-trial Monte Carlo engine', 72, 612)
+  ctx.font = '500 30px Outfit, sans-serif'
+  ctx.fillText('Think your squad beats it? Run yours free.', 120, 1188)
+  ctx.fillStyle = '#00FFF9'
+  ctx.font = '700 34px Outfit, sans-serif'
+  ctx.fillText('lineup-simulator.apps.grok.bot', 120, 1240)
 }
 
 function roundRect(
@@ -122,16 +145,21 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): voi
 }
 
 export function sharePostText(input: ShareCardInput): string {
-  const win = input.winProb == null ? 'lineup set' : `${pct(input.winProb)} win probability`
-  const verdict = input.verdict ? ` · ${input.verdict.label}` : ''
-  const stars = input.starters.slice(0, 4).map((starter) => starter.name).join(', ')
+  const win = input.winProb == null ? 'a locked lineup' : `${pct(input.winProb)} win probability`
   return [
-    `Fantasy Football Lineup Simulator · 2026 Week ${input.week}`,
-    `${win}${verdict}`,
-    `Projected ${pts(input.youScore)} vs ${pts(input.oppScore)}`,
-    stars ? `Starters: ${stars}` : '',
-    '#FantasyFootball #LineupSimulator',
-  ].filter(Boolean).join('\n')
+    `My 2026 lineup just hit ${win} (${pts(input.youScore)} vs ${pts(input.oppScore)}) across 10,000 sims. Think your squad beats it? Run yours free:`,
+    input.matchupUrl,
+    SHARE_HASHTAGS,
+  ].join('\n')
+}
+
+export function challengeText(input: ShareCardInput): string {
+  const win = input.winProb == null ? 'a full lineup' : `${pct(input.winProb)} win probability`
+  return [
+    `Challenge: my Week ${input.week} squad just hit ${win} (${pts(input.youScore)} vs ${pts(input.oppScore)}).`,
+    'Think your lineup beats it? Run the matchup free:',
+    input.matchupUrl,
+  ].join('\n')
 }
 
 export function xIntentUrl(text: string): string {

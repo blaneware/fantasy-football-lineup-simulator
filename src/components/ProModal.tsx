@@ -11,7 +11,7 @@ export function ProModal({ onClose, onWaitlist }: { onClose: () => void; onWaitl
           <div>
             <p className="eyebrow">Optional upgrade</p>
             <h2 id="pro-title">Go Pro · {monetization.pro.priceLabel}</h2>
-            <p>The weekly simulator stays free. Pro is for managers who want automation.</p>
+            <p>The weekly simulator, start/sit verdict, and share tools stay free. Pro is optional automation for managers who want more.</p>
           </div>
           <button className="ghost" onClick={onClose}>Close</button>
         </div>

@@ -482,6 +482,24 @@ textarea { min-height: 140px; resize: vertical; }
     linear-gradient(180deg, rgba(19, 27, 56, 0.98), rgba(10, 18, 44, 0.98));
 }
 .sponsor-invite h2 { font-size: clamp(20px, 2.4vw, 26px); letter-spacing: -0.03em; }
+.sponsor-benefits {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.share-copy {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: pre-wrap;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.share-modal .panel-head p { white-space: normal; }
 .sponsor-form, .sponsor-confirm { display: grid; gap: 10px; }
 .sponsor-form textarea { min-height: 110px; }
 .sponsor-modal .panel-head { align-items: flex-start; }

@@ -30,7 +30,7 @@ import { loadState, saveState, shareUrl } from './lib/persist'
 import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
 import { presetSettings, scoringLabel } from './lib/scoring'
-import { downloadCanvas, drawShareCard, sharePostText, xIntentUrl, type ShareCardInput } from './lib/shareCard'
+import { challengeText, downloadCanvas, drawShareCard, publicMatchupUrl, sharePostText, xIntentUrl, type ShareCardInput } from './lib/shareCard'
 import { runHeadToHead } from './lib/simulation'
 import { verdictFor } from './lib/verdict'
 import type {
@@ -250,7 +250,12 @@ export default function App() {
       median: summary.median,
       ceiling: summary.ceiling,
       starters,
+      matchupUrl: publicMatchupUrl(new URL(shareUrl(state)).search),
     }
+  }
+
+  async function challengeOpponent() {
+    await copyText(challengeText(shareInput()), 'Challenge copied for the group chat')
   }
 
   function openShareCard() {
@@ -380,6 +385,7 @@ export default function App() {
           </p>
           <div className="hero-actions" style={{ marginTop: 14 }}>
             <button className="primary" onClick={openShareCard}>Share Result Card</button>
+            <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
           </div>
         </div>
         {sim && verdict ? (
@@ -515,6 +521,7 @@ export default function App() {
 
           <div className="share-row">
             <button className="primary" onClick={openShareCard}>Share Result Card</button>
+            <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
             <button className="ghost" onClick={() => copyText(shareUrl(state), 'Share link copied')}>
               Copy share link
             </button>
@@ -690,6 +697,7 @@ export default function App() {
           </button>
           <button className="ghost" onClick={() => setLineup(emptyLineup(state.slots), 'opp')}>Clear opponent</button>
           <button className="primary" onClick={openShareCard}>Share Result Card</button>
+          <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
         </div>
         <div className="slot-list" style={{ marginTop: 12 }}>
           {slots.map((slot) => {
@@ -735,6 +743,11 @@ export default function App() {
             <p className="eyebrow">{monetization.partner.invite.badge}</p>
             <h2>{monetization.partner.invite.headline}</h2>
             <p className="lede">{monetization.partner.invite.pitch}</p>
+            <ul className="sponsor-benefits">
+              {monetization.partner.invite.benefits.map((benefit) => (
+                <li key={benefit}>{benefit}</li>
+              ))}
+            </ul>
           </div>
           <button className="import-btn" onClick={() => setSponsorOpen(true)}>
             {monetization.partner.invite.cta}
@@ -813,11 +826,11 @@ export default function App() {
       )}
       {shareOpen && (
         <div className="modal-backdrop" onClick={() => setShareOpen(false)} role="presentation">
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(event) => event.stopPropagation()}>
+          <div className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(event) => event.stopPropagation()}>
             <div className="panel-head">
               <div>
                 <h2 id="share-title">Share Result Card</h2>
-                <p>Download a PNG or post the result to X.</p>
+                <p>Download a sharp PNG, post the win probability to X, or challenge a league mate.</p>
               </div>
               <button className="ghost" onClick={() => setShareOpen(false)}>Close</button>
             </div>
@@ -837,10 +850,12 @@ export default function App() {
               <button className="ghost" onClick={() => copyText(sharePostText(shareInput()), 'X post copied')}>
                 Copy X Post
               </button>
-              <a className="ghost link-btn" href={xIntentUrl(sharePostText(shareInput()))} target="_blank" rel="noreferrer">
+              <a className="primary link-btn" href={xIntentUrl(sharePostText(shareInput()))} target="_blank" rel="noreferrer">
                 Share to X
               </a>
+              <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
             </div>
+            <p className="share-copy">{sharePostText(shareInput())}</p>
           </div>
         </div>
       )}

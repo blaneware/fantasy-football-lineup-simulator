@@ -40,6 +40,11 @@ export const monetization = {
       pitch:
         'Put your brand where engaged fantasy football managers make weekly start/sit, lineup, and roster-import decisions all season long.',
       cta: 'Partner With Us',
+      benefits: [
+        'Above-the-fold partner card on the weekly simulator',
+        'Share Result Card co-branding option for X and group-chat screenshots',
+        'Weekly start/sit email sponsorship',
+      ],
     },
     live: {
       eyebrow: 'Sponsored',

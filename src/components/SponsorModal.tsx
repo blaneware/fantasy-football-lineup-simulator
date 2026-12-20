@@ -63,7 +63,7 @@ export function SponsorModal({
           <div>
             <p className="eyebrow">{monetization.partner.invite.badge}</p>
             <h2 id="sponsor-title">Sponsor inquiry</h2>
-            <p>Tell us about the partnership. We keep this form on-page and never publish a contact email.</p>
+            <p>Tell us about the partnership. Placement can include the partner card, Share Result Card co-branding, and weekly start/sit email sponsorship. No contact email is published on the page.</p>
           </div>
           <button className="ghost" onClick={onClose}>Close</button>
         </div>

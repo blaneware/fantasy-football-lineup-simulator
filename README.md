@@ -27,4 +27,4 @@ Edit `src/config/monetization.ts` to manage owner hooks. Email signups and spons
 
 `tipJar.url` and `playoffBreakdown.url` point at `https://buymeacoffee.com/blaneware`. Those buttons and cards stay hidden if a URL is cleared. The weekly simulator stays free.
 
-`supportPopup` shows a dismissible visit modal that invites a Buy Me a Coffee tip via Apple Pay or card. Toggle it with `supportPopup.enabled`, and edit the URL, delay, cooldown, and copy in the same file. Preview the modal with `?support_popup=1`, or clear a stored dismissal with `?support_popup=reset`.
+`supportPopup` shows a dismissible visit modal that invites a Buy Me a Coffee tip via Apple Pay, Google Pay, Cash App Pay, Link, or card. Toggle it with `supportPopup.enabled`, and edit the URL, delay, cooldown, payment methods, and copy in the same file. Preview the modal with `?support_popup=1`, or clear a stored dismissal with `?support_popup=reset`.

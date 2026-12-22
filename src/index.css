@@ -567,8 +567,8 @@ textarea { min-height: 140px; resize: vertical; }
 .support-backdrop { z-index: 42; }
 .support-modal {
   position: relative;
-  width: min(440px, 100%);
-  max-height: min(88vh, 640px);
+  width: min(468px, 100%);
+  max-height: min(88vh, 680px);
   padding: 22px 20px 18px;
   overflow: auto;
 }
@@ -601,11 +601,19 @@ textarea { min-height: 140px; resize: vertical; }
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
 }
+.support-pay-label {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
 .support-pay-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 8px;
 }
 .support-pay-badge {
   display: inline-flex;
@@ -618,7 +626,8 @@ textarea { min-height: 140px; resize: vertical; }
   color: var(--cyan);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 .support-pay-note {
   margin-top: 8px;

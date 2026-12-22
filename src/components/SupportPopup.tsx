@@ -115,9 +115,11 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
         <p className="eyebrow">{copy.eyebrow}</p>
         <h2 id={titleId}>{copy.title}</h2>
         <p id={bodyId} className="lede">{copy.body}</p>
+        <p className="support-pay-label">{copy.paymentLabel}</p>
         <div className="support-pay-row" aria-label="Accepted payment methods">
-          <span className="support-pay-badge">Apple Pay</span>
-          <span className="support-pay-badge">Card</span>
+          {copy.paymentMethods.map((method) => (
+            <span key={method} className="support-pay-badge">{method}</span>
+          ))}
         </div>
         <p className="support-pay-note">{copy.paymentNote}</p>
         <div className="support-actions">

@@ -345,6 +345,12 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
 .slot-player { grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
 .slot-player span, .who { min-width: 0; }
 .slot-player small, .who small { color: var(--muted); display: block; }
+.who small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .slot-player b, .who b, .break-head b {
   display: flex;
   align-items: center;

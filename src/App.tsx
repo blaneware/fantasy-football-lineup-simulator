@@ -607,9 +607,11 @@ export default function App() {
                   <span className="who">
                     <b>
                       <span className="player-name">{player.name}</span>
-                      <InjuryBadge record={injury} compact />
                     </b>
-                    <small>{player.team} · {player.pos === 'DST' ? 'D/ST' : player.pos}</small>
+                    <small>
+                      {player.team} · {player.pos === 'DST' ? 'D/ST' : player.pos}
+                      <InjuryBadge record={injury} compact />
+                    </small>
                   </span>
                   <span className="match">
                     {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupText(proj)}</em>}

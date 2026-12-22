@@ -20,9 +20,9 @@
  *   `sponsorEmail` is owner-only wiring and is never rendered on the page.
  *
  * Tip jar & paid playoff breakdown:
- *   Paste a Buy Me a Coffee or Ko-fi URL into `tipJar.url` and/or
- *   `playoffBreakdown.url`. Buttons and cards render only when that URL is
- *   non-empty, so the live site never shows a dead link.
+ *   `tipJar.url` and `playoffBreakdown.url` currently point at
+ *   https://buymeacoffee.com/blaneware. Buttons and cards render only when
+ *   that URL is non-empty, so the live site never shows a dead link.
  *
  * Go Pro:
  *   Set `pro.checkoutUrl` to a Stripe Payment Link.
@@ -55,13 +55,13 @@ export const monetization = {
   },
   tipJar: {
     enabled: true,
-    url: '',
+    url: 'https://buymeacoffee.com/blaneware',
     label: 'Support this free tool — Buy Me a Coffee',
     subtext: 'Tips keep the weekly simulator free and fast.',
   },
   playoffBreakdown: {
     enabled: true,
-    url: '',
+    url: 'https://buymeacoffee.com/blaneware',
     priceLabel: '$7',
     title: 'Custom Playoff Start/Sit Breakdown',
     description: '10,000-sim deep dive on your Week 16/17 matchup. The weekly simulator stays free.',

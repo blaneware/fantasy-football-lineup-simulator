@@ -1,4 +1,5 @@
 import { monetization } from '../config/monetization'
+import { submitGoogleForm } from './googleForm'
 
 export interface EmailSignup {
   email: string
@@ -22,7 +23,16 @@ export function saveEmailSignup(email: string): EmailSignup {
 }
 
 export async function submitEmailSignup(email: string): Promise<void> {
+  const existing = loadEmailSignup()
   saveEmailSignup(email)
+  if (existing?.email.toLowerCase() === email.toLowerCase()) return
+
+  const posted = await submitGoogleForm({
+    email,
+    type: monetization.googleForm.types.emailSignup,
+  })
+  if (posted) return
+
   if (!monetization.emailEndpoint) return
   await fetch(monetization.emailEndpoint, {
     method: 'POST',

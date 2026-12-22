@@ -373,7 +373,7 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
   border: 1px solid #7f3140;
 }
 
-.search, select, .score-grid input, .field input, textarea {
+.search, select, .score-grid input, .field input, .email-form input, textarea {
   width: 100%;
   background: var(--bg-2);
   border: 1px solid var(--line);
@@ -471,10 +471,30 @@ textarea { min-height: 140px; resize: vertical; }
 .email-bar, .partner-card {
   display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap;
 }
+.email-bar h2 { font-size: clamp(18px, 2.2vw, 22px); letter-spacing: -0.03em; margin: 4px 0 6px; }
 .email-form { display: flex; gap: 8px; flex: 1; min-width: min(100%, 320px); }
 .email-form input { flex: 1; }
 .partner-card { background: linear-gradient(180deg, rgba(19, 27, 56, 0.98), rgba(10, 18, 44, 0.98)); }
 .partner-card .eyebrow { color: var(--amber); }
+.playoff-offer {
+  border-color: #1d6d78;
+  background:
+    radial-gradient(420px 160px at 0% 0%, rgba(52, 211, 153, 0.1), transparent 60%),
+    linear-gradient(180deg, rgba(19, 27, 56, 0.98), rgba(10, 18, 44, 0.98));
+}
+.playoff-offer .eyebrow { color: var(--emerald); }
+.playoff-offer h2 { font-size: clamp(20px, 2.4vw, 26px); letter-spacing: -0.03em; }
+.tip-inline {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tip-inline a, .tip-link, footer a.tip-link {
+  color: var(--cyan);
+  text-decoration: none;
+}
+.tip-inline a:hover, .tip-link:hover, footer a.tip-link:hover { text-decoration: underline; }
 .sponsor-invite {
   border-color: #1d6d78;
   background:
@@ -620,6 +640,6 @@ footer {
   .panel-head p { white-space: normal; }
   .primary, .ghost, .import-btn, .week, .choice, .link-btn { min-height: 44px; }
   .email-form { flex-direction: column; }
-  .sponsor-invite .import-btn { width: 100%; }
+  .sponsor-invite .import-btn, .playoff-offer .link-btn { width: 100%; }
   .gauge { margin: 0 auto; }
 }

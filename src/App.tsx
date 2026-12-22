@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ImportModal, type ImportResult } from './components/ImportModal'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
-import { monetization } from './config/monetization'
+import { isLiveOffer, monetization } from './config/monetization'
 import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
 import { teamsOnBye } from './data/schedule'
 import { teamLabel } from './data/teams'
@@ -290,10 +290,10 @@ export default function App() {
     try {
       await submitEmailSignup(value)
       setEmailSaved(true)
-      setToast('You are on the start/sit list')
+      setToast('You are on the list for the playoff cheat sheet')
     } catch {
       setEmailSaved(true)
-      setToast('Saved locally. The email endpoint can be wired in monetization.ts')
+      setToast('Saved on this device. The simulator stays free either way.')
     }
   }
 
@@ -699,6 +699,14 @@ export default function App() {
           <button className="primary" onClick={openShareCard}>Share Result Card</button>
           <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
         </div>
+        {sim && isLiveOffer(monetization.tipJar) && (
+          <p className="tip-inline">
+            <a href={monetization.tipJar.url} target="_blank" rel="noreferrer">
+              {monetization.tipJar.label}
+            </a>
+            {monetization.tipJar.subtext ? <span> · {monetization.tipJar.subtext}</span> : null}
+          </p>
+        )}
         <div className="slot-list" style={{ marginTop: 12 }}>
           {slots.map((slot) => {
             const you = state.lineup[slot.id] ? projections.get(state.lineup[slot.id] as string) : null
@@ -719,6 +727,24 @@ export default function App() {
           })}
         </div>
       </section>
+
+      {isLiveOffer(monetization.playoffBreakdown) && (
+        <aside className="partner-card playoff-offer">
+          <div>
+            <p className="eyebrow">Optional playoff help · {monetization.playoffBreakdown.priceLabel}</p>
+            <h2>{monetization.playoffBreakdown.title}</h2>
+            <p className="lede">{monetization.playoffBreakdown.description}</p>
+          </div>
+          <a
+            className="primary link-btn"
+            href={monetization.playoffBreakdown.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {monetization.playoffBreakdown.cta}
+          </a>
+        </aside>
+      )}
 
       {monetization.partner.enabled && monetization.partner.mode === 'live' && (
         <aside className="partner-card">
@@ -757,11 +783,14 @@ export default function App() {
 
       <section className="email-bar">
         <div>
-          <h2>Get weekly 2026 start/sit edges & bye-week alerts</h2>
-          <p className="lede">Optional. The simulator stays fully usable without an email.</p>
+          <p className="eyebrow">Free playoff cheat sheet</p>
+          <h2>Get the free Week 16/17 Playoff Start/Sit Cheat Sheet</h2>
+          <p className="lede">
+            Plus 2027 draft-season updates. The core simulator stays 100% free and fast — no login required.
+          </p>
         </div>
         {emailSaved ? (
-          <p className="lede">You are subscribed on this device.</p>
+          <p className="lede">You are on the list on this device. Watch for the playoff cheat sheet and 2027 draft-season updates.</p>
         ) : (
           <form className="email-form" onSubmit={(event) => void onEmailSubmit(event)}>
             <input
@@ -769,9 +798,10 @@ export default function App() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="you@example.com"
-              aria-label="Email for weekly start/sit edges"
+              aria-label="Email for the free playoff cheat sheet"
+              required
             />
-            <button className="primary" type="submit">Notify me</button>
+            <button className="primary" type="submit">Get the cheat sheet</button>
           </form>
         )}
       </section>
@@ -798,6 +828,14 @@ export default function App() {
         2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.
         League import uses Sleeper’s public API, ESPN’s fantasy reads API, and Yahoo paste/OAuth wiring.
         Slot counts, scoring, week, and both lineups persist in the URL and local storage. Core simulator is free.
+        {isLiveOffer(monetization.tipJar) && (
+          <>
+            {' '}
+            <a className="tip-link" href={monetization.tipJar.url} target="_blank" rel="noreferrer">
+              {monetization.tipJar.label}
+            </a>
+          </>
+        )}
       </footer>
       {toast && <div className="toast">{toast}</div>}
 
@@ -821,7 +859,7 @@ export default function App() {
       {sponsorOpen && (
         <SponsorModal
           onClose={() => setSponsorOpen(false)}
-          onSubmitted={() => setToast('Partnership inquiry saved')}
+          onSubmitted={() => setToast('Partnership inquiry sent')}
         />
       )}
       {shareOpen && (

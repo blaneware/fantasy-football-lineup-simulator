@@ -24,6 +24,12 @@
  *   https://buymeacoffee.com/blaneware. Buttons and cards render only when
  *   that URL is non-empty, so the live site never shows a dead link.
  *
+ * Support popup:
+ *   `supportPopup` shows a dismissible visit modal after `delayMs`.
+ *   Dismissal or a CTA click is stored in localStorage for `cooldownDays`.
+ *   Preview with `?support_popup=1`. Reset stored dismissal with
+ *   `?support_popup=reset`. Set `enabled` to false to hide the popup.
+ *
  * Go Pro:
  *   Set `pro.checkoutUrl` to a Stripe Payment Link.
  *   If checkout is empty, the Pro modal uses `pro.waitlistUrl` or the email bar.
@@ -66,6 +72,20 @@ export const monetization = {
     title: 'Custom Playoff Start/Sit Breakdown',
     description: '10,000-sim deep dive on your Week 16/17 matchup. The weekly simulator stays free.',
     cta: 'Get the $7 breakdown',
+  },
+  supportPopup: {
+    enabled: true,
+    url: 'https://buymeacoffee.com/blaneware',
+    delayMs: 1200,
+    cooldownDays: 7,
+    storageKey: 'ffls-support-popup-v1',
+    previewParam: 'support_popup',
+    eyebrow: 'Optional support',
+    title: 'Help keep this simulator free',
+    body: 'The Fantasy Football Lineup Simulator stays 100% free, with no login required. If it helped you set a lineup, a quick tip or donation via Apple Pay or card is always welcome.',
+    paymentNote: 'Apple Pay and cards are accepted on Buy Me a Coffee.',
+    cta: 'Support with Apple Pay or card',
+    dismiss: 'No thanks, continue to simulator',
   },
   partner: {
     enabled: true,

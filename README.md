@@ -26,3 +26,5 @@ The public site is meant to live at `https://fflineupsimulator.blaneware.com` on
 Edit `src/config/monetization.ts` to manage owner hooks. Email signups and sponsor inquiries POST to the published Google Form (`googleForm.formResponseUrl`) and land in the linked Google Sheet. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner.
 
 `tipJar.url` and `playoffBreakdown.url` point at `https://buymeacoffee.com/blaneware`. Those buttons and cards stay hidden if a URL is cleared. The weekly simulator stays free.
+
+`supportPopup` shows a dismissible visit modal that invites a Buy Me a Coffee tip via Apple Pay or card. Toggle it with `supportPopup.enabled`, and edit the URL, delay, cooldown, and copy in the same file. Preview the modal with `?support_popup=1`, or clear a stored dismissal with `?support_popup=reset`.

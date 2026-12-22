@@ -4,7 +4,7 @@ import type { AppState, ScoringSettings } from './types'
 
 const STORAGE_KEY = 'lineup-lab-2026-v1'
 
-export const DEFAULT_WEEK = 15
+export const DEFAULT_WEEK = 16
 
 function clampWeek(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_WEEK

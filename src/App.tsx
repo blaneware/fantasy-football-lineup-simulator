@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ImportModal, type ImportResult } from './components/ImportModal'
+import { InjuryBadge } from './components/InjuryBadge'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
 import { isLiveOffer, monetization } from './config/monetization'
@@ -8,6 +9,7 @@ import { teamsOnBye } from './data/schedule'
 import { teamLabel } from './data/teams'
 import { loadEmailSignup, submitEmailSignup } from './lib/emailCapture'
 import { pts, pct, signed } from './lib/format'
+import { INJURY_LABELS, injuryFor, refreshInjuries } from './lib/injuries'
 import {
   DEFAULT_SLOTS,
   ROSTER_PRESETS,
@@ -35,6 +37,7 @@ import { runHeadToHead } from './lib/simulation'
 import { verdictFor } from './lib/verdict'
 import type {
   AppState,
+  InjuryRecord,
   LineupMap,
   PlayerProjection,
   PosFilter,
@@ -92,6 +95,7 @@ export default function App() {
   const [methodOpen, setMethodOpen] = useState(false)
   const [email, setEmail] = useState('')
   const [emailSaved, setEmailSaved] = useState(() => Boolean(loadEmailSignup()))
+  const [liveInjuries, setLiveInjuries] = useState<Record<string, InjuryRecord> | null>(null)
   const weekStripRef = useRef<HTMLDivElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -118,6 +122,20 @@ export default function App() {
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(() => {
+    let cancelled = false
+    void refreshInjuries()
+      .then((records) => {
+        if (!cancelled) setLiveInjuries(records)
+      })
+      .catch(() => {
+        // Snapshot tags stay on screen if the live injury refresh fails.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     if (!toast) return
@@ -203,10 +221,13 @@ export default function App() {
       if (posFilter === 'FLEX' && !['RB', 'WR', 'TE'].includes(player.pos)) return false
       if (posFilter !== 'ALL' && posFilter !== 'FLEX' && player.pos !== posFilter) return false
       if (!needle) return true
+      const injury = injuryFor(player.id, liveInjuries)
       return (
         player.name.toLowerCase().includes(needle) ||
         player.team.toLowerCase().includes(needle) ||
-        teamLabel(player.team).toLowerCase().includes(needle)
+        teamLabel(player.team).toLowerCase().includes(needle) ||
+        injury.status.toLowerCase().includes(needle) ||
+        INJURY_LABELS[injury.status].toLowerCase().includes(needle)
       )
     })
     rows.sort((a, b) => {
@@ -218,7 +239,7 @@ export default function App() {
       return pb.points - pa.points
     })
     return rows
-  }, [query, posFilter, sortKey, projections, selectedSlot, slots])
+  }, [query, posFilter, sortKey, projections, selectedSlot, slots, liveInjuries])
 
   const byeTeams = teamsOnBye(state.week)
   const preset = detectPreset(state.slots)
@@ -379,7 +400,7 @@ export default function App() {
           <p className="eyebrow">Week {state.week} · {scoringLabel(state.scoring)}</p>
           <h1>Build any lineup. See the week before it happens.</h1>
           <p className="lede">
-            {PLAYER_COUNT} real 2026 players, official byes, and defense-vs-position ranks.
+            {PLAYER_COUNT} real 2026 players, current injury tags, official byes, and defense-vs-position ranks.
             {byeTeams.length > 0 ? ` On bye: ${byeTeams.join(', ')}.` : ' Every team plays this week.'}
             {' '}No login required.
           </p>
@@ -498,7 +519,10 @@ export default function App() {
                       <span className="slot-player">
                         <PosPill pos={proj.player.pos} />
                         <span>
-                          <b>{proj.player.name}</b>
+                          <b>
+                            {proj.player.name}
+                            <InjuryBadge record={injuryFor(proj.player.id, liveInjuries)} compact />
+                          </b>
                           <small>{proj.player.team} · {proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos}</small>
                         </span>
                       </span>
@@ -563,11 +587,20 @@ export default function App() {
               if (!proj) return null
               const inYou = findSlotForPlayer(state.lineup, player.id, state.slots)
               const inOpp = findSlotForPlayer(state.opponent, player.id, state.slots)
+              const injury = injuryFor(player.id, liveInjuries)
               return (
-                <button key={player.id} className="player-row" onClick={() => assignPlayer(player.id)}>
+                <button
+                  key={player.id}
+                  className={`player-row ${injury.status !== 'ACT' ? 'injured' : ''} ${injury.status === 'O' || injury.status === 'IR' || injury.status === 'PUP' || injury.status === 'SUS' ? 'unavailable' : ''}`.trim()}
+                  onClick={() => assignPlayer(player.id)}
+                  title={injury.status === 'ACT' ? undefined : `${player.name}: ${INJURY_LABELS[injury.status]}${injury.bodyPart ? ` · ${injury.bodyPart}` : ''}`}
+                >
                   <PosPill pos={player.pos} />
                   <span className="who">
-                    <b>{player.name}</b>
+                    <b>
+                      {player.name}
+                      <InjuryBadge record={injury} compact />
+                    </b>
                     <small>{player.team} · {player.pos === 'DST' ? 'D/ST' : player.pos}</small>
                   </span>
                   <span className="match">
@@ -613,12 +646,16 @@ export default function App() {
               <article key={slot.id} className="break-card">
                 <button className="break-head" onClick={() => setExpanded(open ? null : slot.id)}>
                   <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
-                  <b>{proj.player.name}</b>
+                  <b>
+                    {proj.player.name}
+                    <InjuryBadge record={injuryFor(proj.player.id, liveInjuries)} compact />
+                  </b>
                   <RangeBar floor={proj.floor} median={proj.median} ceiling={proj.ceiling} />
                   <strong>{pts(proj.points)}</strong>
                 </button>
                 {open && (
                   <div className="stat-grid">
+                    <InjuryDetails record={injuryFor(proj.player.id, liveInjuries)} />
                     {proj.bye ? (
                       <p>On bye in Week {state.week}. Projection is 0.0 until you swap this player.</p>
                     ) : (
@@ -718,7 +755,13 @@ export default function App() {
                 <span className="slot-player">
                   {you && <PosPill pos={you.player.pos} />}
                   <span>
-                    <b>{you?.player.name ?? '—'} vs {opp?.player.name ?? '—'}</b>
+                    <b>
+                      {you?.player.name ?? '—'}
+                      {you ? <InjuryBadge record={injuryFor(you.player.id, liveInjuries)} compact /> : null}
+                      {' vs '}
+                      {opp?.player.name ?? '—'}
+                      {opp ? <InjuryBadge record={injuryFor(opp.player.id, liveInjuries)} compact /> : null}
+                    </b>
                     <small>{you ? pts(you.points) : '0.0'} · {opp ? pts(opp.points) : '0.0'}</small>
                   </span>
                 </span>
@@ -819,6 +862,8 @@ export default function App() {
             Each starter is scored from a 2026 stat baseline, then scaled by defense-vs-position rank.
             Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
             share of 10,000 Monte Carlo trials your lineup wins. Bye weeks follow the official 2026 18-week NFL schedule.
+            Injury tags ship from a Week 16 snapshot dated December 22, 2026, then refresh from ESPN’s public injury feed
+            with a Sleeper fallback. Out, IR, PUP, and suspended players stay listed so you can see why they are risky.
             Sleeper, ESPN, and Yahoo imports only read roster data you request.
           </div>
         )}
@@ -1038,6 +1083,18 @@ function RangeBar({ floor, median, ceiling }: { floor: number; median: number; c
       <i style={{ left: `${(floor / max) * 100}%`, width: `${Math.max(4, ((ceiling - floor) / max) * 100)}%` }} />
       <b style={{ left: `${(median / max) * 100}%` }} />
     </span>
+  )
+}
+
+function InjuryDetails({ record }: { record: InjuryRecord }) {
+  return (
+    <div className="injury-detail">
+      <span>Injury</span>
+      <b>
+        <InjuryBadge record={record} />
+      </b>
+      {record.note ? <p>{record.note}</p> : null}
+    </div>
   )
 }
 

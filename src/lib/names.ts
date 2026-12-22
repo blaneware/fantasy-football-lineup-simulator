@@ -35,12 +35,21 @@ for (const player of PLAYERS) {
   }
 }
 
+const NAME_ALIASES: Record<string, string> = {
+  'marquise brown': 'hollywood brown',
+  'chig okonkwo': 'chigoziem okonkwo',
+}
+
 const BY_NAME = new Map<string, Player[]>()
 for (const player of PLAYERS) {
   const key = normalizeName(player.name)
   const list = BY_NAME.get(key) ?? []
   list.push(player)
   BY_NAME.set(key, list)
+}
+for (const [alias, canonical] of Object.entries(NAME_ALIASES)) {
+  const players = BY_NAME.get(canonical)
+  if (players) BY_NAME.set(alias, players)
 }
 
 export function matchPlayer(rawName: string, hintTeam?: string | null, hintPos?: Position | null): Player | null {

@@ -23,4 +23,6 @@ The public site is meant to live at `https://fflineupsimulator.blaneware.com` on
 
 ## Monetization hooks
 
-Edit `src/config/monetization.ts` to set the email endpoint, Pro checkout / waitlist links, and sponsor inquiry webhook. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner. The weekly simulator stays free.
+Edit `src/config/monetization.ts` to manage owner hooks. Email signups and sponsor inquiries POST to the published Google Form (`googleForm.formResponseUrl`) and land in the linked Google Sheet. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner.
+
+`tipJar.url` and `playoffBreakdown.url` point at `https://buymeacoffee.com/blaneware`. Those buttons and cards stay hidden if a URL is cleared. The weekly simulator stays free.

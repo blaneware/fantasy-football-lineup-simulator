@@ -72,7 +72,7 @@ export function SponsorModal({
           <div className="sponsor-confirm">
             <h3>Inquiry received</h3>
             <p className="lede">
-              Thanks. Your partnership note is saved, and we will use the details you submitted to follow up.
+              Thanks. Your partnership note was sent, and we will use the details you submitted to follow up.
             </p>
             <button className="primary" onClick={onClose}>Back to the simulator</button>
           </div>

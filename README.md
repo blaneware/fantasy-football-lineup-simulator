@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The core simulator is free and needs no login. Built-in player pool, official 2026 schedule and bye weeks, and defense-vs-position ranks ship with the app.
+The core simulator is free and needs no login. A 300-player 2026 pool, Week 16 injury tags, official schedule and bye weeks, and defense-vs-position ranks ship with the app. Injury badges refresh from ESPN’s public feed when available and fall back to the bundled snapshot.
 
 ## Hosting
 

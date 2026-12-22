@@ -168,6 +168,7 @@ export function autoFillLineup(
   slots: SlotCounts,
   projections: Map<string, PlayerProjection>,
   exclude: Set<string> = new Set(),
+  unavailable: Set<string> = new Set(),
 ): LineupMap {
   const lineup: LineupMap = Object.fromEntries(slotInstances(slots).map((slot) => [slot.id, null]))
   const used = new Set(exclude)
@@ -177,7 +178,11 @@ export function autoFillLineup(
   })
 
   for (const slot of slotInstances(slots)) {
-    const pick = ranked.find((proj) => !used.has(proj.player.id) && slotEligible(slot.type, proj.player.pos))
+    const pick = ranked.find((proj) => (
+      !used.has(proj.player.id)
+      && !unavailable.has(proj.player.id)
+      && slotEligible(slot.type, proj.player.pos)
+    ))
     if (pick) {
       lineup[slot.id] = pick.player.id
       used.add(pick.player.id)

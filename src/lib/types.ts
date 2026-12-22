@@ -7,6 +7,8 @@ export type SortKey = 'proj' | 'ceiling' | 'matchup'
 export type PosFilter = 'ALL' | Position | 'FLEX'
 export type Volatility = 'steady' | 'balanced' | 'volatile'
 export type RosterPreset = 'standard' | 'threeWr' | 'twoFlex' | 'superflex' | 'custom'
+export type InjuryStatus = 'ACT' | 'Q' | 'D' | 'O' | 'IR' | 'PUP' | 'SUS'
+export type InjurySource = 'espn' | 'sleeper' | 'snapshot'
 
 export interface Team {
   abbr: string
@@ -47,6 +49,14 @@ export interface Player {
   stats: StatLine
   volatility: Volatility
   sigma: number
+}
+
+export interface InjuryRecord {
+  status: InjuryStatus
+  source: InjurySource
+  updatedAt: string
+  bodyPart?: string
+  note?: string
 }
 
 export interface ScoringSettings {

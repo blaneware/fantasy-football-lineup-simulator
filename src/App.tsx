@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ImportModal, type ImportResult } from './components/ImportModal'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
+import { SupportPopup } from './components/SupportPopup'
 import { isLiveOffer, monetization } from './config/monetization'
 import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
 import { teamsOnBye } from './data/schedule'
@@ -862,6 +863,7 @@ export default function App() {
           onSubmitted={() => setToast('Partnership inquiry sent')}
         />
       )}
+      <SupportPopup blocked={importOpen || proOpen || sponsorOpen || shareOpen} />
       {shareOpen && (
         <div className="modal-backdrop" onClick={() => setShareOpen(false)} role="presentation">
           <div className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(event) => event.stopPropagation()}>

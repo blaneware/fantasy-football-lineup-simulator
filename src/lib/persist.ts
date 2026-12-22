@@ -1,3 +1,4 @@
+import { monetization } from '../config/monetization'
 import { DEFAULT_SLOTS, decodeLineup, decodeSlots, emptyLineup, encodeLineup, encodeSlots, remapLineup } from './lineup'
 import { presetSettings } from './scoring'
 import type { AppState, ScoringSettings } from './types'
@@ -91,6 +92,8 @@ export function saveState(state: AppState): void {
   if (Object.values(state.opponent).some(Boolean)) {
     params.set('o', encodeLineup(state.opponent, state.slots))
   }
+  const preview = new URLSearchParams(window.location.search).get(monetization.supportPopup.previewParam)
+  if (preview) params.set(monetization.supportPopup.previewParam, preview)
   const next = `${window.location.pathname}?${params.toString()}`
   window.history.replaceState(null, '', next)
 }

@@ -349,8 +349,14 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
+.player-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.injury-badge { flex: 0 0 auto; }
 .slot-meta { display: grid; justify-items: end; gap: 4px; }
 .slot-meta strong, .nums strong, .break-head strong, .h2h-grid strong {
   font-family: "IBM Plex Mono", monospace;
@@ -410,7 +416,7 @@ textarea { min-height: 140px; resize: vertical; }
 .player-list { max-height: 640px; overflow: auto; padding-right: 4px; }
 .player-row {
   display: grid;
-  grid-template-columns: auto minmax(120px, 1.1fr) minmax(150px, 1.3fr) 72px 32px;
+  grid-template-columns: auto minmax(148px, 1.2fr) minmax(140px, 1.2fr) 72px 32px;
   gap: 10px;
   align-items: center;
   padding: 10px;

@@ -528,7 +528,7 @@ export default function App() {
                         <PosPill pos={proj.player.pos} />
                         <span>
                           <b>
-                            {proj.player.name}
+                            <span className="player-name">{proj.player.name}</span>
                             <InjuryBadge record={injuryFor(proj.player.id, liveInjuries)} compact />
                           </b>
                           <small>{proj.player.team} · {proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos}</small>
@@ -606,7 +606,7 @@ export default function App() {
                   <PosPill pos={player.pos} />
                   <span className="who">
                     <b>
-                      {player.name}
+                      <span className="player-name">{player.name}</span>
                       <InjuryBadge record={injury} compact />
                     </b>
                     <small>{player.team} · {player.pos === 'DST' ? 'D/ST' : player.pos}</small>
@@ -655,7 +655,7 @@ export default function App() {
                 <button className="break-head" onClick={() => setExpanded(open ? null : slot.id)}>
                   <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
                   <b>
-                    {proj.player.name}
+                    <span className="player-name">{proj.player.name}</span>
                     <InjuryBadge record={injuryFor(proj.player.id, liveInjuries)} compact />
                   </b>
                   <RangeBar floor={proj.floor} median={proj.median} ceiling={proj.ceiling} />
@@ -764,10 +764,10 @@ export default function App() {
                   {you && <PosPill pos={you.player.pos} />}
                   <span>
                     <b>
-                      {you?.player.name ?? '—'}
+                      <span className="player-name">{you?.player.name ?? '—'}</span>
                       {you ? <InjuryBadge record={injuryFor(you.player.id, liveInjuries)} compact /> : null}
-                      {' vs '}
-                      {opp?.player.name ?? '—'}
+                      <span>vs</span>
+                      <span className="player-name">{opp?.player.name ?? '—'}</span>
                       {opp ? <InjuryBadge record={injuryFor(opp.player.id, liveInjuries)} compact /> : null}
                     </b>
                     <small>{you ? pts(you.points) : '0.0'} · {opp ? pts(opp.points) : '0.0'}</small>

@@ -5,7 +5,7 @@ import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
 const SLEEPER_PLAYERS = 'https://api.sleeper.app/v1/players/nfl'
-const CACHE_KEY = 'ffls-injuries-v1'
+const CACHE_KEY = 'ffls-injuries-v2'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
@@ -305,7 +305,9 @@ function mergeLive(
       }
     } else if (espnStatus === 'ACT') {
       next = snapshotReserve
-    } else if (sleeperInj === 'Q' || sleeperInj === 'D' || sleeperInj === 'O') {
+    } else if (!espnRows && snapshot) {
+      next = snapshot
+    } else if (!espnRows && (sleeperInj === 'Q' || sleeperInj === 'D' || sleeperInj === 'O')) {
       next = {
         status: sleeperInj,
         source: 'sleeper',

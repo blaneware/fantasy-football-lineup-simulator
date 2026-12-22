@@ -9,7 +9,7 @@ import { teamsOnBye } from './data/schedule'
 import { teamLabel } from './data/teams'
 import { loadEmailSignup, submitEmailSignup } from './lib/emailCapture'
 import { pts, pct, signed } from './lib/format'
-import { INJURY_LABELS, injuryFor, refreshInjuries } from './lib/injuries'
+import { INJURY_LABELS, injuryFor, isUnavailable, refreshInjuries } from './lib/injuries'
 import {
   DEFAULT_SLOTS,
   ROSTER_PRESETS,
@@ -212,6 +212,14 @@ export default function App() {
       setPosFilter('ALL')
     }
   }
+
+  const unavailableIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const player of PLAYERS) {
+      if (isUnavailable(injuryFor(player.id, liveInjuries).status)) ids.add(player.id)
+    }
+    return ids
+  }, [liveInjuries])
 
   const filteredPlayers = useMemo(() => {
     const selected = selectedSlot ? slots.find((slot) => slot.id === selectedSlot) : null
@@ -471,7 +479,7 @@ export default function App() {
             <button
               className="primary"
               onClick={() => {
-                const filled = autoFillLineup(state.slots, projections, board === 'opp' ? new Set(youIds) : new Set())
+                const filled = autoFillLineup(state.slots, projections, board === 'opp' ? new Set(youIds) : new Set(), unavailableIds)
                 setLineup(filled)
                 setSelectedSlot(null)
                 setPosFilter('ALL')
@@ -679,7 +687,7 @@ export default function App() {
             className="primary"
             onClick={() => {
               if (oppIds.length === 0) {
-                setLineup(autoFillLineup(state.slots, projections, new Set(youIds)), 'opp')
+                setLineup(autoFillLineup(state.slots, projections, new Set(youIds), unavailableIds), 'opp')
               }
               setSimSeed((seed) => seed + 1)
               setToast('Simulation refreshed')
@@ -727,7 +735,7 @@ export default function App() {
             onClick={() => {
               setBoard('opp')
               setMobileTab('lineup')
-              setLineup(autoFillLineup(state.slots, projections, new Set(youIds)), 'opp')
+              setLineup(autoFillLineup(state.slots, projections, new Set(youIds), unavailableIds), 'opp')
             }}
           >
             Auto-generate opponent

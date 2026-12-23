@@ -25,6 +25,8 @@ The public site is meant to live at `https://fflineupsimulator.blaneware.com` on
 
 Edit `src/config/monetization.ts` to manage owner hooks. Email signups and sponsor inquiries POST to the published Google Form (`googleForm.formResponseUrl`) and land in the linked Google Sheet. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner.
 
-`tipJar.url` and `playoffBreakdown.url` point at `https://buymeacoffee.com/blaneware`. Those buttons and cards stay hidden if a URL is cleared. The weekly simulator stays free.
+`playoffBreakdown.url` points at the $7 Custom Playoff Lineup Breakdown Shop item (`https://buymeacoffee.com/blaneware/extras?extra=614445`). `tipJar.url` stays on the generic tip page (`https://buymeacoffee.com/blaneware`). Those buttons and cards stay hidden if a URL is cleared. The weekly simulator stays free.
 
-`supportPopup` shows a dismissible visit modal that invites a Buy Me a Coffee tip via Apple Pay, Google Pay, Cash App Pay, Link, or card. Toggle it with `supportPopup.enabled`, and edit the URL, delay, cooldown, payment methods, and copy in the same file. Preview the modal with `?support_popup=1`, or clear a stored dismissal with `?support_popup=reset`.
+`supportPopup` still opens shortly after a visit. The primary button is the $7 breakdown; the secondary button is a generic tip. Toggle it with `supportPopup.enabled`, and edit the URLs, delay, cooldown, payment methods, and copy in the same file. Preview the modal with `?support_popup=1`, or clear a stored dismissal with `?support_popup=reset`.
+
+`tnfBanner` is a slim dismissible top bar for the Week 16 Thursday Night Football Eagles vs Texans window. It links to the $7 breakdown and hides after dismissal or after `tnfBanner.hideAfter`.

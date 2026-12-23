@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { monetization } from '../config/monetization'
+import { isLiveOffer, monetization } from '../config/monetization'
 import {
   isSupportPopupPreview,
   isSupportPopupReset,
@@ -24,6 +24,7 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
   const [ready, setReady] = useState(false)
   const [open, setOpen] = useState(false)
   const copy = monetization.supportPopup
+  const tipLive = isLiveOffer({ enabled: monetization.tipJar.enabled, url: copy.tipUrl })
 
   useEffect(() => {
     if (!eligible) return
@@ -109,7 +110,13 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="support-close" type="button" onClick={closeAndRemember} aria-label="Close support popup">
+        <button
+          className="support-close"
+          type="button"
+          onClick={closeAndRemember}
+          aria-label="Close support popup"
+          data-autofocus
+        >
           ×
         </button>
         <p className="eyebrow">{copy.eyebrow}</p>
@@ -128,11 +135,21 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
             href={copy.url}
             target="_blank"
             rel="noopener noreferrer"
-            data-autofocus
             onClick={closeAndRemember}
           >
             {copy.cta}
           </a>
+          {tipLive ? (
+            <a
+              className="ghost link-btn support-tip"
+              href={copy.tipUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={closeAndRemember}
+            >
+              {copy.tipCta}
+            </a>
+          ) : null}
           <button className="ghost support-dismiss" type="button" onClick={closeAndRemember}>
             {copy.dismiss}
           </button>

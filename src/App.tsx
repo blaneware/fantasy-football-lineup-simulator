@@ -4,6 +4,7 @@ import { InjuryBadge } from './components/InjuryBadge'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
 import { SupportPopup } from './components/SupportPopup'
+import { TnfBanner } from './components/TnfBanner'
 import { isLiveOffer, monetization } from './config/monetization'
 import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
 import { teamsOnBye } from './data/schedule'
@@ -328,7 +329,9 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <>
+      <TnfBanner />
+      <div className="app">
       <header className="topbar">
         <div className="brand">
           <span className="mark" aria-hidden="true">FF</span>
@@ -747,13 +750,24 @@ export default function App() {
           <button className="primary" onClick={openShareCard}>Share Result Card</button>
           <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
         </div>
-        {sim && isLiveOffer(monetization.tipJar) && (
-          <p className="tip-inline">
-            <a href={monetization.tipJar.url} target="_blank" rel="noreferrer">
-              {monetization.tipJar.label}
-            </a>
-            {monetization.tipJar.subtext ? <span> · {monetization.tipJar.subtext}</span> : null}
-          </p>
+        {sim && (isLiveOffer(monetization.playoffBreakdown) || isLiveOffer(monetization.tipJar)) && (
+          <div className="post-sim-cta">
+            {isLiveOffer(monetization.playoffBreakdown) && (
+              <a
+                className="primary link-btn"
+                href={monetization.playoffBreakdown.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {monetization.playoffBreakdown.postSimCta}
+              </a>
+            )}
+            {isLiveOffer(monetization.tipJar) && (
+              <a className="tip-link" href={monetization.tipJar.url} target="_blank" rel="noreferrer">
+                {monetization.tipJar.label}
+              </a>
+            )}
+          </div>
         )}
         <div className="slot-list" style={{ marginTop: 12 }}>
           {slots.map((slot) => {
@@ -789,14 +803,21 @@ export default function App() {
             <h2>{monetization.playoffBreakdown.title}</h2>
             <p className="lede">{monetization.playoffBreakdown.description}</p>
           </div>
-          <a
-            className="primary link-btn"
-            href={monetization.playoffBreakdown.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {monetization.playoffBreakdown.cta}
-          </a>
+          <div className="playoff-offer-actions">
+            <a
+              className="primary link-btn"
+              href={monetization.playoffBreakdown.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {monetization.playoffBreakdown.cta}
+            </a>
+            {isLiveOffer(monetization.tipJar) && (
+              <a className="tip-link" href={monetization.tipJar.url} target="_blank" rel="noreferrer">
+                {monetization.tipJar.label}
+              </a>
+            )}
+          </div>
         </aside>
       )}
 
@@ -893,6 +914,7 @@ export default function App() {
           </>
         )}
       </footer>
+    </div>
       {toast && <div className="toast">{toast}</div>}
 
       {importOpen && (
@@ -954,7 +976,7 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
 

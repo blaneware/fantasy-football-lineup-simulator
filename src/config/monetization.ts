@@ -20,20 +20,29 @@
  *   `sponsorEmail` is owner-only wiring and is never rendered on the page.
  *
  * Tip jar & paid playoff breakdown:
- *   `tipJar.url` and `playoffBreakdown.url` currently point at
- *   https://buymeacoffee.com/blaneware. Buttons and cards render only when
- *   that URL is non-empty, so the live site never shows a dead link.
+ *   `tipJar.url` points at the generic Buy Me a Coffee page.
+ *   `playoffBreakdown.url` points at the $7 Custom Playoff Lineup Breakdown
+ *   Shop item. Buttons and cards render only when that URL is non-empty, so
+ *   the live site never shows a dead link.
  *
  * Support popup:
  *   `supportPopup` shows a dismissible visit modal after `delayMs`.
+ *   The primary CTA is the $7 breakdown; the secondary CTA is a generic tip.
  *   Dismissal or a CTA click is stored in localStorage for `cooldownDays`.
  *   Preview with `?support_popup=1`. Reset stored dismissal with
  *   `?support_popup=reset`. Set `enabled` to false to hide the popup.
+ *
+ * TNF banner:
+ *   `tnfBanner` is a slim dismissible top bar that links to the $7 breakdown.
+ *   Dismissal is stored in localStorage. The bar hides after `hideAfter`.
  *
  * Go Pro:
  *   Set `pro.checkoutUrl` to a Stripe Payment Link.
  *   If checkout is empty, the Pro modal uses `pro.waitlistUrl` or the email bar.
  */
+export const BUY_ME_A_COFFEE_TIP_URL = 'https://buymeacoffee.com/blaneware'
+export const PLAYOFF_BREAKDOWN_URL = 'https://buymeacoffee.com/blaneware/extras?extra=614445'
+
 export const monetization = {
   emailEndpoint: '',
   emailStorageKey: 'ffls-start-sit-email-v1',
@@ -61,33 +70,46 @@ export const monetization = {
   },
   tipJar: {
     enabled: true,
-    url: 'https://buymeacoffee.com/blaneware',
-    label: 'Support this free tool — Buy Me a Coffee',
+    url: BUY_ME_A_COFFEE_TIP_URL,
+    label: 'Leave a tip',
     subtext: 'Tips keep the weekly simulator free and fast.',
   },
   playoffBreakdown: {
     enabled: true,
-    url: 'https://buymeacoffee.com/blaneware',
+    url: PLAYOFF_BREAKDOWN_URL,
     priceLabel: '$7',
     title: 'Custom Playoff Start/Sit Breakdown',
-    description: '10,000-sim deep dive on your Week 16/17 matchup. The weekly simulator stays free.',
-    cta: 'Get the $7 breakdown',
+    description:
+      '10,000-sim deep dive on your Week 16/17 matchup, with start/sit calls before Thursday Night Football lock. The weekly simulator stays free.',
+    cta: 'Get the $7 breakdown before TNF lock',
+    postSimCta: '$7 Custom Playoff Breakdown: get my start/sit calls before TNF lock',
   },
   supportPopup: {
     enabled: true,
-    url: 'https://buymeacoffee.com/blaneware',
+    url: PLAYOFF_BREAKDOWN_URL,
+    tipUrl: BUY_ME_A_COFFEE_TIP_URL,
     delayMs: 1200,
     cooldownDays: 7,
     storageKey: 'ffls-support-popup-v1',
     previewParam: 'support_popup',
-    eyebrow: 'Optional support',
-    title: 'Help keep this simulator free',
-    body: 'The Fantasy Football Lineup Simulator stays 100% free. If it helped you set a lineup, a tip takes a few seconds — no signup required.',
+    eyebrow: 'TNF start/sit help · $7',
+    title: 'Get your playoff calls before lock',
+    body: 'The weekly simulator stays 100% free. For a custom start/sit breakdown, grab the $7 Shop item and get notes back before Thursday Night Football lock.',
     paymentLabel: 'Pay with',
-    paymentMethods: ['Apple Pay', 'Google Pay', 'Cash App Pay', 'Link', 'Credit / Debit Card'],
-    paymentNote: 'Link is 1-click checkout. Every option uses the same Buy Me a Coffee page.',
-    cta: 'Leave a tip — no signup required',
+    paymentMethods: ['Apple Pay', 'Google Pay', 'Cash App Pay', 'Link', 'Card'],
+    paymentNote: 'Checkout is 1-click on Buy Me a Coffee. A tip is optional if you just want to support the free tool.',
+    cta: 'Get the $7 breakdown before TNF lock',
+    tipCta: 'Leave a tip instead',
     dismiss: 'No thanks, continue to simulator',
+  },
+  tnfBanner: {
+    enabled: true,
+    url: PLAYOFF_BREAKDOWN_URL,
+    storageKey: 'ffls-tnf-banner-v1',
+    hideAfter: '2026-12-25T04:15:00.000Z',
+    text: 'TNF Eagles vs Texans is tomorrow — get a $7 same-day start/sit breakdown before lock',
+    textGameDay: 'TNF Eagles vs Texans is tonight — get a $7 same-day start/sit breakdown before lock',
+    cta: 'Get the $7 breakdown',
   },
   partner: {
     enabled: true,

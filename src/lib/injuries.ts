@@ -15,7 +15,6 @@ const HEALTHY: InjuryRecord = {
 }
 
 const NAME_ALIASES: Record<string, string> = {
-  'hollywood brown': 'marquise brown',
   'chigoziem okonkwo': 'chig okonkwo',
 }
 

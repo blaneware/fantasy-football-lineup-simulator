@@ -36,7 +36,6 @@ for (const player of PLAYERS) {
 }
 
 const NAME_ALIASES: Record<string, string> = {
-  'marquise brown': 'hollywood brown',
   'chig okonkwo': 'chigoziem okonkwo',
 }
 

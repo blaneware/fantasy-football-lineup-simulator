@@ -4,6 +4,7 @@ import { InjuryBadge } from './components/InjuryBadge'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
 import { SupportPopup } from './components/SupportPopup'
+import { TnfBanner } from './components/TnfBanner'
 import { isLiveOffer, monetization } from './config/monetization'
 import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
 import { teamsOnBye } from './data/schedule'
@@ -97,6 +98,7 @@ export default function App() {
   const [email, setEmail] = useState('')
   const [emailSaved, setEmailSaved] = useState(() => Boolean(loadEmailSignup()))
   const [liveInjuries, setLiveInjuries] = useState<Record<string, InjuryRecord> | null>(null)
+  const [simCompleted, setSimCompleted] = useState(false)
   const weekStripRef = useRef<HTMLDivElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -153,7 +155,16 @@ export default function App() {
     setState((current) => (typeof patch === 'function' ? patch(cloneState(current)) : { ...cloneState(current), ...patch }))
   }
 
+  function markSimulationIfReady(youLineup: LineupMap, oppLineup: LineupMap, slotsForIds: SlotCounts) {
+    if (lineupPlayerIds(youLineup, slotsForIds).length > 0 && lineupPlayerIds(oppLineup, slotsForIds).length > 0) {
+      setSimCompleted(true)
+    }
+  }
+
   function setLineup(next: LineupMap, target: Board = board) {
+    const nextYou = target === 'you' ? next : state.lineup
+    const nextOpp = target === 'opp' ? next : state.opponent
+    markSimulationIfReady(nextYou, nextOpp, state.slots)
     update((current) => {
       if (target === 'you') current.lineup = next
       else current.opponent = next
@@ -162,6 +173,9 @@ export default function App() {
   }
 
   function applySlots(nextSlots: SlotCounts) {
+    const nextYou = remapLineup(state.lineup, nextSlots)
+    const nextOpp = remapLineup(state.opponent, nextSlots)
+    markSimulationIfReady(nextYou, nextOpp, nextSlots)
     update((current) => {
       current.slots = nextSlots
       current.lineup = remapLineup(current.lineup, nextSlots)
@@ -296,6 +310,7 @@ export default function App() {
   }
 
   function applyImport(result: ImportResult) {
+    markSimulationIfReady(result.lineup, remapLineup(state.opponent, result.slots), result.slots)
     update((current) => {
       current.slots = result.slots
       current.scoring = result.scoring
@@ -328,7 +343,9 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <>
+      <TnfBanner />
+      <div className="app">
       <header className="topbar">
         <div className="brand">
           <span className="mark" aria-hidden="true">FF</span>
@@ -693,6 +710,7 @@ export default function App() {
                 setLineup(autoFillLineup(state.slots, projections, new Set(youIds), unavailableIds), 'opp')
               }
               setSimSeed((seed) => seed + 1)
+              if (youIds.length > 0) setSimCompleted(true)
               setToast('Simulation refreshed')
             }}
           >
@@ -747,13 +765,27 @@ export default function App() {
           <button className="primary" onClick={openShareCard}>Share Result Card</button>
           <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
         </div>
-        {sim && isLiveOffer(monetization.tipJar) && (
-          <p className="tip-inline">
-            <a href={monetization.tipJar.url} target="_blank" rel="noreferrer">
-              {monetization.tipJar.label}
-            </a>
-            {monetization.tipJar.subtext ? <span> · {monetization.tipJar.subtext}</span> : null}
-          </p>
+        {sim && (isLiveOffer(monetization.playoffBreakdown) || isLiveOffer(monetization.tipJar)) && (
+          <div className="post-sim-cta">
+            {isLiveOffer(monetization.playoffBreakdown) && (
+              <a
+                className="primary link-btn"
+                href={monetization.playoffBreakdown.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {monetization.playoffBreakdown.postSimCta}
+              </a>
+            )}
+            {isLiveOffer(monetization.tipJar) && (
+              <p className="tip-inline">
+                <a href={monetization.tipJar.url} target="_blank" rel="noreferrer">
+                  {monetization.tipJar.label}
+                </a>
+                {monetization.tipJar.subtext ? <span> · {monetization.tipJar.subtext}</span> : null}
+              </p>
+            )}
+          </div>
         )}
         <div className="slot-list" style={{ marginTop: 12 }}>
           {slots.map((slot) => {
@@ -789,14 +821,21 @@ export default function App() {
             <h2>{monetization.playoffBreakdown.title}</h2>
             <p className="lede">{monetization.playoffBreakdown.description}</p>
           </div>
-          <a
-            className="primary link-btn"
-            href={monetization.playoffBreakdown.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {monetization.playoffBreakdown.cta}
-          </a>
+          <div className="playoff-offer-actions">
+            <a
+              className="primary link-btn"
+              href={monetization.playoffBreakdown.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {monetization.playoffBreakdown.cta}
+            </a>
+            {isLiveOffer(monetization.tipJar) && (
+              <a className="tip-link" href={monetization.tipJar.url} target="_blank" rel="noreferrer">
+                {monetization.tipJar.label}
+              </a>
+            )}
+          </div>
         </aside>
       )}
 
@@ -918,7 +957,10 @@ export default function App() {
           onSubmitted={() => setToast('Partnership inquiry sent')}
         />
       )}
-      <SupportPopup blocked={importOpen || proOpen || sponsorOpen || shareOpen} />
+      <SupportPopup
+        blocked={importOpen || proOpen || sponsorOpen || shareOpen}
+        simulationComplete={simCompleted}
+      />
       {shareOpen && (
         <div className="modal-backdrop" onClick={() => setShareOpen(false)} role="presentation">
           <div className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(event) => event.stopPropagation()}>
@@ -954,7 +996,8 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   )
 }
 

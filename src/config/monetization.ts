@@ -20,15 +20,22 @@
  *   `sponsorEmail` is owner-only wiring and is never rendered on the page.
  *
  * Tip jar & paid playoff breakdown:
- *   `tipJar.url` and `playoffBreakdown.url` currently point at
- *   https://buymeacoffee.com/blaneware. Buttons and cards render only when
- *   that URL is non-empty, so the live site never shows a dead link.
+ *   `playoffBreakdown.url` points at the $7 Custom Playoff Lineup Breakdown
+ *   Shop item. `tipJar.url` stays on the generic Buy Me a Coffee tip page.
+ *   Buttons and cards render only when that URL is non-empty, so the live
+ *   site never shows a dead link.
+ *
+ * TNF banner:
+ *   `tnfBanner` is a slim dismissible top strip for the Week 16 Thursday
+ *   Night Football start/sit offer. Dismissal is stored in localStorage.
+ *   The banner hides itself after `expiresAt`.
  *
  * Support popup:
- *   `supportPopup` shows a dismissible visit modal after `delayMs`.
- *   Dismissal or a CTA click is stored in localStorage for `cooldownDays`.
- *   Preview with `?support_popup=1`. Reset stored dismissal with
- *   `?support_popup=reset`. Set `enabled` to false to hide the popup.
+ *   `supportPopup` shows a dismissible modal after the visitor completes
+ *   their first simulation. Dismissal or a CTA click is stored in
+ *   localStorage for `cooldownDays`. Preview with `?support_popup=1`.
+ *   Reset stored dismissal with `?support_popup=reset`. Set `enabled` to
+ *   false to hide the popup.
  *
  * Go Pro:
  *   Set `pro.checkoutUrl` to a Stripe Payment Link.
@@ -62,32 +69,44 @@ export const monetization = {
   tipJar: {
     enabled: true,
     url: 'https://buymeacoffee.com/blaneware',
-    label: 'Support this free tool — Buy Me a Coffee',
+    label: 'Leave a tip',
     subtext: 'Tips keep the weekly simulator free and fast.',
   },
   playoffBreakdown: {
     enabled: true,
-    url: 'https://buymeacoffee.com/blaneware',
+    url: 'https://buymeacoffee.com/blaneware/extras?extra=614445',
     priceLabel: '$7',
     title: 'Custom Playoff Start/Sit Breakdown',
-    description: '10,000-sim deep dive on your Week 16/17 matchup. The weekly simulator stays free.',
-    cta: 'Get the $7 breakdown',
+    description:
+      'Same-day start/sit calls for your Week 16/17 matchup, delivered before Thursday Night Football lock. The weekly simulator stays free.',
+    cta: 'Get the $7 breakdown before TNF lock',
+    postSimCta: '$7 Custom Playoff Breakdown: get my start/sit calls before TNF lock',
+  },
+  tnfBanner: {
+    enabled: true,
+    url: 'https://buymeacoffee.com/blaneware/extras?extra=614445',
+    storageKey: 'ffls-tnf-banner-v1',
+    expiresAt: '2026-12-25T05:00:00.000Z',
+    message: 'TNF Eagles vs Texans is tomorrow — get a $7 same-day start/sit breakdown before lock',
+    dismissLabel: 'Dismiss TNF offer',
   },
   supportPopup: {
     enabled: true,
-    url: 'https://buymeacoffee.com/blaneware',
-    delayMs: 1200,
+    url: 'https://buymeacoffee.com/blaneware/extras?extra=614445',
+    tipUrl: 'https://buymeacoffee.com/blaneware',
+    postSimDelayMs: 1800,
     cooldownDays: 7,
     storageKey: 'ffls-support-popup-v1',
     previewParam: 'support_popup',
-    eyebrow: 'Optional support',
-    title: 'Help keep this simulator free',
-    body: 'The Fantasy Football Lineup Simulator stays 100% free. If it helped you set a lineup, a tip takes a few seconds — no signup required.',
+    eyebrow: 'TNF lock is tomorrow',
+    title: 'Get start/sit calls before kickoff',
+    body: 'You just ran the simulator. A $7 custom playoff breakdown covers your start/sit calls before Thursday Night Football lock.',
     paymentLabel: 'Pay with',
     paymentMethods: ['Apple Pay', 'Google Pay', 'Cash App Pay', 'Link', 'Credit / Debit Card'],
-    paymentNote: 'Link is 1-click checkout. Every option uses the same Buy Me a Coffee page.',
-    cta: 'Leave a tip — no signup required',
-    dismiss: 'No thanks, continue to simulator',
+    paymentNote: '1-click checkout on Buy Me a Coffee.',
+    cta: 'Get the $7 breakdown before TNF lock',
+    tipCta: 'Leave a tip instead',
+    dismiss: 'No thanks, keep using the simulator',
   },
   partner: {
     enabled: true,

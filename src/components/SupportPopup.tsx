@@ -15,7 +15,13 @@ function initialEligibility(): boolean {
   return shouldOfferSupportPopup()
 }
 
-export function SupportPopup({ blocked }: { blocked: boolean }) {
+export function SupportPopup({
+  blocked,
+  simulationComplete,
+}: {
+  blocked: boolean
+  simulationComplete: boolean
+}) {
   const titleId = useId()
   const bodyId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -24,25 +30,28 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
   const [ready, setReady] = useState(false)
   const [open, setOpen] = useState(false)
   const copy = monetization.supportPopup
+  const preview = isSupportPopupPreview()
 
   useEffect(() => {
     if (!eligible) return
-    const timer = window.setTimeout(() => setReady(true), copy.delayMs)
+    if (!preview && !simulationComplete) return
+    const delay = preview ? 0 : copy.postSimDelayMs
+    const timer = window.setTimeout(() => setReady(true), delay)
     return () => window.clearTimeout(timer)
-  }, [copy.delayMs, eligible])
+  }, [copy.postSimDelayMs, eligible, preview, simulationComplete])
 
   useEffect(() => {
-    if (blocked && !open && !isSupportPopupPreview()) interruptedRef.current = true
-  }, [blocked, open])
+    if (blocked && !open && !preview) interruptedRef.current = true
+  }, [blocked, open, preview])
 
   useEffect(() => {
     if (!eligible || !ready) return
-    if (interruptedRef.current && !isSupportPopupPreview()) {
+    if (interruptedRef.current && !preview) {
       setOpen(false)
       return
     }
     setOpen(!blocked)
-  }, [blocked, eligible, ready])
+  }, [blocked, eligible, preview, ready])
 
   useEffect(() => {
     if (!open) return
@@ -132,6 +141,15 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
             onClick={closeAndRemember}
           >
             {copy.cta}
+          </a>
+          <a
+            className="ghost link-btn support-tip"
+            href={copy.tipUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={closeAndRemember}
+          >
+            {copy.tipCta}
           </a>
           <button className="ghost support-dismiss" type="button" onClick={closeAndRemember}>
             {copy.dismiss}

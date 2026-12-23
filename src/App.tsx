@@ -894,7 +894,7 @@ export default function App() {
             Each starter is scored from a 2026 stat baseline, then scaled by defense-vs-position rank.
             Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
             share of 10,000 Monte Carlo trials your lineup wins. Bye weeks follow the official 2026 18-week NFL schedule.
-            Injury tags ship from a Week 16 snapshot dated December 22, 2026, then refresh from ESPN’s public injury feed
+            Injury tags ship from a Week 16 snapshot dated December 23, 2026, then refresh from ESPN’s public injury feed
             with a Sleeper fallback. Out, IR, PUP, and suspended players stay listed so you can see why they are risky.
             Sleeper, ESPN, and Yahoo imports only read roster data you request.
           </div>

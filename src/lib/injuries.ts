@@ -5,13 +5,13 @@ import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
 const SLEEPER_PLAYERS = 'https://api.sleeper.app/v1/players/nfl'
-const CACHE_KEY = 'ffls-injuries-v3'
+const CACHE_KEY = 'ffls-injuries-v4'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
   status: 'ACT',
   source: 'snapshot',
-  updatedAt: '2026-12-23T04:17:37Z',
+  updatedAt: '2026-12-24T16:27:26Z',
 }
 
 const NAME_ALIASES: Record<string, string> = {

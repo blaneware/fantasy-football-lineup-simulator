@@ -1,8 +1,8 @@
 import type { InjuryRecord } from '../lib/types'
 
-/** Week 16 snapshot as of December 23, 2026. Live refresh can replace these tags. */
-export const INJURY_SNAPSHOT_AS_OF = '2026-12-23'
-export const INJURY_SNAPSHOT_LABEL = 'Week 16 · December 23, 2026'
+/** Week 16 snapshot as of December 24, 2026. Live refresh can replace these tags. */
+export const INJURY_SNAPSHOT_AS_OF = '2026-12-24'
+export const INJURY_SNAPSHOT_LABEL = 'Week 16 · December 24, 2026'
 
 export const INJURY_SNAPSHOT: Record<string, InjuryRecord> = {
   'a-j-brown-ne': { status: 'IR', source: 'espn', updatedAt: "2026-12-15T21:18Z", bodyPart: "Hamstring" },
@@ -51,7 +51,7 @@ export const INJURY_SNAPSHOT: Record<string, InjuryRecord> = {
   'quinshon-judkins-cle': { status: 'Q', source: 'espn', updatedAt: "2026-12-22T12:23Z", bodyPart: "Concussion" },
   'ricky-pearsall-sf': { status: 'IR', source: 'espn', updatedAt: "2026-08-13T15:11Z", bodyPart: "Knee - PCL" },
   'samaje-perine-cin': { status: 'Q', source: 'espn', updatedAt: "2026-12-23T00:18Z", bodyPart: "Hip", note: "Perine (hip) was listed as a limited participant for Tuesday's practice walkthrough, Charlie Goldsmith of Fox 19 Now Cincinnati reports." },
-  'saquon-barkley-phi': { status: 'Q', source: 'espn', updatedAt: "2026-12-22T23:29Z", bodyPart: "Neck", note: "Barkley (neck) was estimated as a non-participant on Tuesday's injury report." },
+  'saquon-barkley-phi': { status: 'IR', source: 'espn', updatedAt: "2026-12-23T21:08Z", bodyPart: "Neck", note: "The Eagles placed Barkley (neck/stinger) on season-ending injured reserve Wednesday." },
   'stefon-diggs-was': { status: 'Q', source: 'espn', updatedAt: "2026-12-22T22:40Z", bodyPart: "Knee", note: "Diggs was listed as a non-participant in Tuesday's walkthrough due to knee and foot injuries." },
   't-j-hockenson-min': { status: 'Q', source: 'espn', updatedAt: "2026-12-22T21:57Z", bodyPart: "Chest", note: "The Vikings listed Hockenson (chest) as a limited participant for Tuesday's practice estimate." },
   'terry-mclaurin-was': { status: 'IR', source: 'espn', updatedAt: "2026-10-30T17:12Z", bodyPart: "Knee", note: "Surgery" },
@@ -63,6 +63,7 @@ export const INJURY_SNAPSHOT: Record<string, InjuryRecord> = {
   'tyjae-spears-ten': { status: 'IR', source: 'espn', updatedAt: "2026-11-21T18:44Z", bodyPart: "Knee" },
   'tyler-shough-no': { status: 'O', source: 'espn', updatedAt: "2026-12-21T19:53Z", bodyPart: "Shoulder - AC Joint", note: "Head coach Kellen Moore said Monday that Shough (shoulder) has been ruled out for the Saints' Week 16 game against the Cardinals, Katherine Terrell of ESPN.com reports." },
   'wan-dale-robinson-ten': { status: 'IR', source: 'espn', updatedAt: "2026-11-18T17:29Z", bodyPart: "Ankle" },
+  'will-shipley-phi': { status: 'O', source: 'espn', updatedAt: "2026-12-23T21:06Z", bodyPart: "Oblique", note: "Shipley (oblique/abdomen) has been ruled out for Thursday's game against the Texans." },
   'xavier-legette-car': { status: 'IR', source: 'espn', updatedAt: "2026-12-17T17:28Z", bodyPart: "Knee", note: "Legette (knee) isn't eligible to play in Carolina's remaining four games of the regular season after the Panthers used their eighth and final designation to return from injured reserve on cornerback Jaycee Horn (quadr..." },
   'zach-charbonnet-sea': { status: 'Q', source: 'espn', updatedAt: "2026-12-23T01:05Z", bodyPart: "Concussion", note: "Charbonnet (concussion) was listed as a non-participant for Tuesday's practice walkthrough, John Boyle of the Seahawks' official site reports." },
 }

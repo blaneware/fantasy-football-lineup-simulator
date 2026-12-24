@@ -151,6 +151,8 @@ export const PLAYERS: Player[] = [
   rb('James Cook', 'BUF', 84, 0.58, 2.4, 18, 0.08, 'steady'),
   rb('Christian McCaffrey', 'SF', 62, 0.48, 5.4, 46, 0.24, 'balanced'),
   rb('Saquon Barkley', 'PHI', 80, 0.6, 2.8, 22, 0.1, 'balanced'),
+  rb('Tank Bigsby', 'PHI', 70, 0.48, 1.5, 10, 0.04, 'volatile'),
+  rb('Will Shipley', 'PHI', 34, 0.2, 2.4, 18, 0.08, 'balanced'),
   rb('Derrick Henry', 'BAL', 92, 0.78, 1.2, 8, 0.04, 'steady'),
   rb('Chase Brown', 'CIN', 72, 0.52, 3.8, 28, 0.14, 'balanced'),
   rb('Kenneth Walker', 'KC', 78, 0.58, 2.6, 20, 0.1, 'balanced'),

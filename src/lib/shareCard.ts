@@ -1,4 +1,6 @@
 import { pts, pct } from './format'
+import { fallbackColors, loadCanvasPhoto, playerInitials } from './playerPhotos'
+import type { Position } from './types'
 import type { Verdict } from './verdict'
 
 export const PUBLIC_APP_URL = 'https://fflineupsimulator.blaneware.com'
@@ -146,7 +148,75 @@ function roundRect(
   ctx.closePath()
 }
 
-export function drawCompareShareCard(
+function drawAvatarFallback(
+  ctx: CanvasRenderingContext2D,
+  player: { name: string; team: string; pos: string; playerPos?: string },
+  x: number,
+  y: number,
+  size: number,
+): void {
+  const colors = fallbackColors(player.team)
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2)
+  ctx.closePath()
+  ctx.fillStyle = colors.background
+  ctx.fill()
+  ctx.fillStyle = colors.color
+  ctx.font = `700 ${Math.round(size * 0.32)}px "IBM Plex Mono", monospace`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(
+    playerInitials({
+      id: '',
+      name: player.name,
+      team: player.team,
+      pos: (player.playerPos as Position) || (player.pos === 'D/ST' ? 'DST' : (player.pos as Position)),
+    }),
+    x + size / 2,
+    y + size / 2 + 1,
+  )
+  ctx.restore()
+}
+
+function drawAvatarImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  player: { pos: string; playerPos?: string },
+  x: number,
+  y: number,
+  size: number,
+): void {
+  const isDst = player.playerPos === 'DST' || player.pos === 'D/ST'
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2)
+  ctx.closePath()
+  ctx.clip()
+  ctx.fillStyle = '#182244'
+  ctx.fill()
+  if (isDst) {
+    const pad = size * 0.12
+    ctx.drawImage(img, x + pad, y + pad, size - pad * 2, size - pad * 2)
+  } else {
+    const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight)
+    const dw = img.naturalWidth * scale
+    const dh = img.naturalHeight * scale
+    const dx = x + (size - dw) / 2
+    const dy = y + size - dh
+    ctx.drawImage(img, dx, dy, dw, dh)
+  }
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2)
+  ctx.strokeStyle = 'rgba(147, 164, 199, 0.35)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.restore()
+}
+
+export async function drawCompareShareCard(
   canvas: HTMLCanvasElement,
   input: {
     week: number
@@ -155,8 +225,10 @@ export function drawCompareShareCard(
     verdictSubtitle: string
     players: {
       rank: number
+      playerId: string
       name: string
       pos: string
+      playerPos: string
       team: string
       matchup: string
       avg: number
@@ -165,7 +237,7 @@ export function drawCompareShareCard(
       firstPlaceRate: number
     }[]
   },
-): void {
+): Promise<void> {
   const width = 1080
   const height = 1350
   canvas.width = width
@@ -216,25 +288,55 @@ export function drawCompareShareCard(
   const subtitle = wrapText(ctx, input.verdictSubtitle, 900)[0] ?? input.verdictSubtitle
   ctx.fillText(fitText(ctx, subtitle, 900), 88, 280)
 
+  const photos = await Promise.all(
+    input.players.map((player) =>
+      loadCanvasPhoto({
+        id: player.playerId,
+        name: player.name,
+        team: player.team,
+        pos: (player.playerPos as Position) || (player.pos === 'D/ST' ? 'DST' : (player.pos as Position)),
+      }),
+    ),
+  )
+
   input.players.forEach((player, index) => {
     const y0 = rowsTop + index * (rowH + rowGap)
     ctx.fillStyle = '#182244'
     roundRect(ctx, 64, y0, 952, rowH, 22)
     ctx.fill()
 
-    const nameY = y0 + (count === 2 ? 62 : 48)
+    const avatarSize = count === 2 ? 72 : count === 3 ? 60 : 52
+    const avatarX = 84
+    const avatarY = y0 + (count === 2 ? 22 : 14)
+    const photo = photos[index]
+    try {
+      if (photo) drawAvatarImage(ctx, photo, player, avatarX, avatarY, avatarSize)
+      else drawAvatarFallback(ctx, player, avatarX, avatarY, avatarSize)
+    } catch {
+      drawAvatarFallback(ctx, player, avatarX, avatarY, avatarSize)
+    }
+
+    const textX = avatarX + avatarSize + 16
+    const nameY = y0 + (count === 2 ? 62 : count === 3 ? 52 : 46)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = '#00FFF9'
     ctx.font = `700 ${nameSize}px "IBM Plex Mono", monospace`
-    ctx.fillText(`#${player.rank}`, 88, nameY)
+    ctx.fillText(`#${player.rank}`, textX, nameY)
     ctx.fillStyle = '#F4F7FF'
     ctx.font = `700 ${nameSize}px Outfit, sans-serif`
-    ctx.fillText(fitText(ctx, player.name, 820), 168, nameY)
+    ctx.fillText(fitText(ctx, player.name, 760), textX + 72, nameY)
 
     ctx.fillStyle = '#93A4C7'
     ctx.font = `500 ${metaSize}px Outfit, sans-serif`
-    ctx.fillText(fitText(ctx, `${player.team} · ${player.pos}  ·  ${player.matchup}`, 880), 168, nameY + 34)
+    ctx.fillText(fitText(ctx, `${player.team} · ${player.pos}  ·  ${player.matchup}`, 760), textX + 72, nameY + 32)
 
-    const statsY = nameY + (count === 2 ? 108 : 86)
+    const barX = 96
+    const barW = 888
+    const barH = count === 2 ? 16 : 12
+    const barY = y0 + rowH - (count === 2 ? 28 : 16) - barH
+    const statsValueY = barY - 18
+    const statsLabelY = statsValueY - (count === 2 ? 34 : 28)
     const columns = [
       { label: 'AVG', value: pts(player.avg), x: 96 },
       { label: 'FLOOR', value: pts(player.floor), x: 320 },
@@ -244,16 +346,12 @@ export function drawCompareShareCard(
     columns.forEach((column) => {
       ctx.fillStyle = '#93A4C7'
       ctx.font = `600 ${statLabelSize}px Outfit, sans-serif`
-      ctx.fillText(column.label, column.x, statsY)
+      ctx.fillText(column.label, column.x, statsLabelY)
       ctx.fillStyle = '#00FFF9'
       ctx.font = `700 ${statValueSize}px "IBM Plex Mono", monospace`
-      ctx.fillText(column.value, column.x, statsY + 36)
+      ctx.fillText(column.value, column.x, statsValueY)
     })
 
-    const barX = 96
-    const barW = 888
-    const barY = y0 + rowH - (count === 2 ? 48 : 36)
-    const barH = count === 2 ? 16 : 12
     ctx.fillStyle = '#0A122C'
     roundRect(ctx, barX, barY, barW, barH, barH / 2)
     ctx.fill()
@@ -280,6 +378,20 @@ export function drawCompareShareCard(
   ctx.fillStyle = '#00FFF9'
   ctx.font = '700 26px Outfit, sans-serif'
   ctx.fillText('fflineupsimulator.blaneware.com', 72, 1294)
+
+  try {
+    canvas.toDataURL('image/png')
+  } catch {
+    input.players.forEach((player, index) => {
+      const y0 = rowsTop + index * (rowH + rowGap)
+      const avatarSize = count === 2 ? 72 : count === 3 ? 60 : 52
+      const avatarX = 84
+      const avatarY = y0 + (count === 2 ? 22 : 14)
+      ctx.fillStyle = '#182244'
+      ctx.fillRect(avatarX - 2, avatarY - 2, avatarSize + 4, avatarSize + 4)
+      drawAvatarFallback(ctx, player, avatarX, avatarY, avatarSize)
+    })
+  }
 }
 
 export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {

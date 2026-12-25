@@ -22,6 +22,7 @@ import { compareStatPills } from '../lib/statLine'
 import type { InjuryRecord, PlayerProjection, ScoringSettings } from '../lib/types'
 import { InjuryBadge } from './InjuryBadge'
 import { MatchupBadge } from './MatchupBadge'
+import { PlayerAvatar } from './PlayerAvatar'
 
 const EMPTY_SLOTS: Array<string | null> = [null, null]
 
@@ -87,7 +88,7 @@ export function PlayerCompare({
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
   const sharePreviewRef = useRef<HTMLImageElement>(null)
   const shareBodyRef = useRef<HTMLDivElement>(null)
-  const drawShareRef = useRef<() => void>(() => {})
+  const drawShareRef = useRef<() => void | Promise<void>>(() => {})
 
   const selected = filledIds(slots)
   const scoringName = scoringLabel(scoring)
@@ -189,9 +190,11 @@ export function PlayerCompare({
       if (!proj) return []
       return [{
         rank: row.rank,
+        playerId: proj.player.id,
         name: proj.player.name,
         pos: positionLabel(proj.player.pos),
         team: proj.player.team,
+        playerPos: proj.player.pos,
         matchup: matchupLabel(proj),
         avg: row.avg,
         floor: row.floor,
@@ -211,16 +214,16 @@ export function PlayerCompare({
     }
   }
 
-  function drawShare() {
+  async function drawShare() {
     if (!shareCanvasRef.current || !verdict) return
-    drawCompareShareCard(shareCanvasRef.current, {
+    await drawCompareShareCard(shareCanvasRef.current, {
       week,
       scoring: scoringName,
       verdictLabel: verdict.label,
       verdictSubtitle: verdict.subtitle,
       players: sharePlayers(),
     })
-    if (sharePreviewRef.current) {
+    if (sharePreviewRef.current && shareCanvasRef.current) {
       sharePreviewRef.current.src = shareCanvasRef.current.toDataURL('image/png')
     }
   }
@@ -239,7 +242,7 @@ export function PlayerCompare({
   useEffect(() => {
     if (!shareOpen) return
     const frame = window.requestAnimationFrame(() => {
-      drawShareRef.current()
+      void drawShareRef.current()
       if (shareBodyRef.current) shareBodyRef.current.scrollTop = 0
     })
     return () => window.cancelAnimationFrame(frame)
@@ -252,7 +255,7 @@ export function PlayerCompare({
   async function pngFile(): Promise<File | null> {
     const canvas = shareCanvasRef.current
     if (!canvas) return null
-    drawShare()
+    await drawShare()
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) return null
     return new File([blob], `start-sit-week-${week}.png`, { type: 'image/png' })
@@ -315,7 +318,7 @@ export function PlayerCompare({
     try {
       const canvas = shareCanvasRef.current
       if (!canvas) return
-      drawShare()
+      await drawShare()
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('PNG failed')
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
@@ -379,7 +382,8 @@ export function PlayerCompare({
                 }}
               >
                 {proj && injury ? (
-                  <>
+                  <span className="compare-pick-main">
+                    <PlayerAvatar player={proj.player} size="hero" eager />
                     <span className={`pos-pill pos-${positionClass(proj.player.pos)}`}>{positionLabel(proj.player.pos)}</span>
                     <span className="compare-pick-copy">
                       <b>
@@ -391,7 +395,7 @@ export function PlayerCompare({
                       </small>
                       <MatchupBadge proj={proj} />
                     </span>
-                  </>
+                  </span>
                 ) : (
                   <span className="slot-empty">Pick player {index + 1}</span>
                 )}
@@ -427,6 +431,8 @@ export function PlayerCompare({
                   className="compare-option"
                   onClick={() => pick(player.id)}
                 >
+                  <span className="compare-option-main">
+                  <PlayerAvatar player={player} size="compact" />
                   <span className={`pos-pill pos-${positionClass(player.pos)}`}>{positionLabel(player.pos)}</span>
                   <span className="who">
                     <b>
@@ -435,6 +441,7 @@ export function PlayerCompare({
                     </b>
                     <small>{player.team} · {positionLabel(player.pos)}</small>
                     {proj ? <MatchupBadge proj={proj} /> : null}
+                  </span>
                   </span>
                   <span className="nums">
                     <strong>{proj?.bye ? 'BYE' : pts(proj?.points ?? 0)}</strong>
@@ -495,6 +502,7 @@ export function PlayerCompare({
                 <span className="compare-rank">#{row.rank}</span>
                 <div className="compare-row-main">
                   <div className="compare-row-head">
+                    <PlayerAvatar player={proj.player} size="hero" eager />
                     <span className={`pos-pill pos-${positionClass(proj.player.pos)}`}>{positionLabel(proj.player.pos)}</span>
                     <b>
                       <span className="player-name">{proj.player.name}</span>

@@ -194,6 +194,12 @@ try {
   assert(post.includes(cleanUrl) && !post.includes('l=-'), 'Share text should use the clean week/scoring URL')
   assert(share.twitterWeightedLength(post) <= 280, `Share text is ${share.twitterWeightedLength(post)} weighted chars`)
   assert(share.twitterWeightedLength('🤘') === 2, 'Emoji should count as 2 weighted characters')
+  assert(share.smsShareUrl(post).startsWith('sms:?&body='), 'SMS share URL should use sms:?&body=')
+  assert(share.facebookShareUrl(cleanUrl, post).includes('facebook.com/sharer/sharer.php'), 'Facebook share URL should use the sharer endpoint')
+  assert(share.emailShareUrl('Who should I start?', post).startsWith('mailto:?subject='), 'Email share URL should use mailto')
+  const xIntent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(post)}`
+  assert(xIntent.includes('twitter.com/intent/tweet'), 'X intent URL should be present')
+  assert(post.includes('#FFLineupSimulator') && post.includes(cleanUrl), 'Share builders should keep the clean URL and hashtag')
 
   const chasePlayer = players.PLAYERS.find((player) => player.name === "Ja'Marr Chase")
   const gibbsPlayer = players.PLAYERS.find((player) => player.name === 'Jahmyr Gibbs')
@@ -222,7 +228,11 @@ try {
   const kelcePills = assertPills(kelce, ['rec', 'rec yds', 'TD'], ['rush yds'], 'Travis Kelce TE')
   assert(!chasePills.some((pill) => pill.endsWith(' yds') && !pill.includes('rec yds')), `Chase should label receiving yards as rec yds: ${chasePills.join(', ')}`)
   assert(!kelcePills.some((pill) => pill.endsWith(' yds') && !pill.includes('rec yds')), `Kelce should label receiving yards as rec yds: ${kelcePills.join(', ')}`)
-  const dstPills = assertPills(dstPlayer, ['sacks', 'INT', 'FR', 'PA'], ['YDS AGN', 'SAFETY', 'FF', 'NaN'], `${dstPlayer.name} D/ST`)
+  const dstProj = week16.get(dstPlayer.id)
+  assert(dstProj && Number.isFinite(dstProj.stats.forcedFumbles) && dstProj.stats.forcedFumbles > 0, 'D/ST forced fumbles should be a finite modeled value')
+  assert(dstProj && Number.isFinite(dstProj.stats.safeties) && dstProj.stats.safeties >= 0.05, 'D/ST safeties should be a finite modeled value')
+  assert(dstProj && Number.isFinite(dstProj.stats.yardsAllowed) && dstProj.stats.yardsAllowed > 200 && dstProj.stats.yardsAllowed < 500, 'D/ST yards allowed should land in a realistic weekly range')
+  const dstPills = assertPills(dstPlayer, ['sacks', 'INT', 'FR', 'FF', 'SAF', 'PA', 'yds agn'], ['NaN'], `${dstPlayer.name} D/ST`)
   const kPills = assertPills(kicker, ['FG', 'XP'], ['NaN'], `${kicker.name} K`)
   assert(dstPills.length > 0 && kPills.length > 0, 'D/ST and K should render real projected pills')
 

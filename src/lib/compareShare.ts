@@ -48,6 +48,18 @@ export function compareShareUrl(
   return `${PUBLIC_APP_URL}/?${params.toString()}`
 }
 
+export function smsShareUrl(text: string): string {
+  return `sms:?&body=${encodeURIComponent(text)}`
+}
+
+export function facebookShareUrl(url: string, text: string): string {
+  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(text)}`
+}
+
+export function emailShareUrl(title: string, text: string): string {
+  return `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`
+}
+
 export function compareShareText(input: CompareShareInput): string {
   const leader = input.players[0]
   const verdict = input.verdict?.subtitle ?? 'Close call — tough one to call.'

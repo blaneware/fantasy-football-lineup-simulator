@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { PLAYERS } from '../data/players'
 import { teamLabel } from '../data/teams'
-import { compareShareText, compareShareUrl } from '../lib/compareShare'
+import { compareShareText, compareShareUrl, emailShareUrl, facebookShareUrl, smsShareUrl } from '../lib/compareShare'
 import { pts } from '../lib/format'
 import { INJURY_LABELS, injuryFor } from '../lib/injuries'
 import { MATCHUP_RANK_LEGEND, matchupLabel } from '../lib/matchup'
@@ -82,6 +82,8 @@ export function PlayerCompare({
   const [sortKey, setSortKey] = useState<CompareSortKey>('avg')
   const [shareOpen, setShareOpen] = useState(false)
   const [shareNote, setShareNote] = useState<string | null>(null)
+  const [canNativeShare, setCanNativeShare] = useState(false)
+  const [canCopyImage, setCanCopyImage] = useState(false)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
   const selected = filledIds(slots)
@@ -220,7 +222,89 @@ export function PlayerCompare({
   function openShare() {
     setShareOpen(true)
     setShareNote(null)
+    setCanNativeShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+    setCanCopyImage(typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function')
     window.requestAnimationFrame(() => drawShare())
+  }
+
+  function shareTitle() {
+    return `Who should I start? Week ${week} ${scoringName}`
+  }
+
+  async function pngFile(): Promise<File | null> {
+    const canvas = shareCanvasRef.current
+    if (!canvas) return null
+    drawShare()
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) return null
+    return new File([blob], `start-sit-week-${week}.png`, { type: 'image/png' })
+  }
+
+  async function nativeShare() {
+    const text = compareShareText(shareInput())
+    const url = shareInput().matchupUrl ?? compareShareUrl(week, scoring.preset, scoring.tePremium)
+    try {
+      const file = await pngFile()
+      if (file && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: shareTitle(), text, url })
+      } else {
+        await navigator.share({ title: shareTitle(), text, url })
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      setShareNote('Share cancelled or unavailable')
+    }
+  }
+
+  async function instagramShare() {
+    const text = compareShareText(shareInput())
+    try {
+      const file = await pngFile()
+      if (file && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: shareTitle(), text })
+        return
+      }
+      if (shareCanvasRef.current) {
+        downloadCanvas(shareCanvasRef.current, `start-sit-week-${week}.png`)
+      }
+      await navigator.clipboard.writeText(text)
+      setShareNote('Image saved & caption copied — open Instagram to post or share to your Story.')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      setShareNote('Could not prepare the Instagram share')
+    }
+  }
+
+  async function saveImage() {
+    try {
+      const file = await pngFile()
+      if (file && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: shareTitle(), text: compareShareText(shareInput()) })
+        setShareNote('Tip: on iPhone, tap Save Image from the share sheet or hold the preview to add to Photos.')
+        return
+      }
+      if (shareCanvasRef.current) {
+        downloadCanvas(shareCanvasRef.current, `start-sit-week-${week}.png`)
+        setShareNote('Tip: on iPhone, tap Save Image from the share sheet or hold the preview to add to Photos.')
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      setShareNote('Could not save the image')
+    }
+  }
+
+  async function copyImage() {
+    try {
+      const canvas = shareCanvasRef.current
+      if (!canvas) return
+      drawShare()
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (!blob) throw new Error('PNG failed')
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      setShareNote('Copied image!')
+    } catch {
+      setShareNote('Copy image failed')
+    }
   }
 
   async function copyShare() {
@@ -431,27 +515,40 @@ export function PlayerCompare({
             <div className="panel-head">
               <div>
                 <h2 id="compare-share-title">Share Start/Sit</h2>
-                <p>Download a PNG, copy the post, or open X. Nothing is posted automatically.</p>
+                <p>Share the card or caption. Nothing is posted automatically.</p>
               </div>
               <button className="ghost" type="button" onClick={() => setShareOpen(false)}>Close</button>
             </div>
             <canvas ref={shareCanvasRef} className="share-preview" />
-            <div className="quick-row">
-              <button
-                className="primary"
-                type="button"
-                onClick={() => {
-                  if (!shareCanvasRef.current) return
-                  drawShare()
-                  downloadCanvas(shareCanvasRef.current, `start-sit-week-${week}.png`)
-                  setShareNote('Start/sit card downloaded')
-                }}
-              >
-                Download PNG
-              </button>
-              <button className="ghost" type="button" onClick={() => void copyShare()}>Copy link/text</button>
-              <a className="primary link-btn" href={xIntentUrl(compareShareText(shareInput()))} target="_blank" rel="noreferrer">
+            <div className="share-actions">
+              {canNativeShare ? (
+                <button className="primary" type="button" onClick={() => void nativeShare()}>More / Share…</button>
+              ) : null}
+              <button className="ghost" type="button" onClick={() => void saveImage()}>Save to Photos / Download PNG</button>
+              {canCopyImage ? (
+                <button className="ghost" type="button" onClick={() => void copyImage()}>Copy Image</button>
+              ) : null}
+              <button className="ghost" type="button" onClick={() => void copyShare()}>Copy text/link</button>
+              <a className="primary link-btn" href={xIntentUrl(compareShareText(shareInput()))} target="_blank" rel="noopener noreferrer">
                 Share to X
+              </a>
+              <a className="ghost link-btn" href={smsShareUrl(compareShareText(shareInput()))}>
+                Text Message
+              </a>
+              <a
+                className="ghost link-btn"
+                href={facebookShareUrl(shareInput().matchupUrl ?? compareShareUrl(week, scoring.preset, scoring.tePremium), compareShareText(shareInput()))}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Facebook
+              </a>
+              <button className="ghost" type="button" onClick={() => void instagramShare()}>Instagram</button>
+              <a
+                className="ghost link-btn"
+                href={emailShareUrl(shareTitle(), compareShareText(shareInput()))}
+              >
+                Email
               </a>
             </div>
             {shareNote ? <p className="lede">{shareNote}</p> : null}

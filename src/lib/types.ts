@@ -37,6 +37,9 @@ export interface StatLine {
   dstInt: number
   dstFR: number
   dstTD: number
+  forcedFumbles: number
+  safeties: number
+  yardsAllowed: number
   ptsAllowed: number
   dstPts: number
 }

@@ -40,8 +40,11 @@ export function compareStatPills(proj: PlayerProjection): string[] {
       pill(stats.sacks, 'sacks'),
       pill(stats.dstInt, 'INT'),
       pill(stats.dstFR, 'FR'),
+      pill(stats.forcedFumbles, 'FF'),
       pill(stats.dstTD, 'TD'),
+      stats.safeties >= 0.05 ? `${pts(stats.safeties)} SAF` : null,
       pill(stats.ptsAllowed, 'PA', 0),
+      pill(stats.yardsAllowed, 'yds agn', 0),
     )
   }
 

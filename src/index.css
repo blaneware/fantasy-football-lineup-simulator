@@ -859,6 +859,19 @@ textarea { min-height: 140px; resize: vertical; }
   color: var(--muted);
   line-height: 1.55;
 }
+.share-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.share-actions .primary,
+.share-actions .ghost,
+.share-actions .link-btn {
+  min-height: 44px;
+  width: 100%;
+  text-align: center;
+}
 .share-copy {
   margin-top: 12px;
   padding: 12px;
@@ -1163,6 +1176,7 @@ footer {
   .compare-actions .primary, .compare-clear-slot, .compare-pick, .compare-option { min-height: 44px; }
   .compare-toolbar .seg { width: 100%; }
   .compare-toolbar .seg button { flex: 1; min-height: 44px; }
+  .share-actions { grid-template-columns: 1fr; }
   .lineup-panel, .pool-panel, .outlook, .matchup { display: none; }
   .lineup-panel.show, .pool-panel.show, .outlook.show, .matchup.show { display: block; }
   .slot { grid-template-columns: 78px 1fr; }

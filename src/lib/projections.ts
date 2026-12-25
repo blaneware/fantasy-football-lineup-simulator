@@ -1,6 +1,7 @@
 import { ranksFor } from '../data/defense'
 import { matchupFor } from '../data/schedule'
 import { PLAYERS, playerById } from '../data/players'
+import { applyModeledDstStats } from './dstModel'
 import { emptyStats, scaleStats, scorePlayer } from './scoring'
 import type {
   LineupMap,
@@ -59,6 +60,7 @@ export function projectPlayer(player: Player, week: number, scoring: ScoringSett
   const stats = scaleStats(player.stats, factor)
   if (player.pos === 'DST') {
     stats.ptsAllowed = player.stats.ptsAllowed / Math.max(0.75, factor)
+    applyModeledDstStats(stats)
     stats.dstPts = scorePlayer(player, stats, scoring)
   }
   const points = scorePlayer(player, stats, scoring)

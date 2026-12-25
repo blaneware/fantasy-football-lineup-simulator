@@ -698,6 +698,9 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
   object-fit: cover;
   object-position: top center;
 }
+.player-avatar.is-dst {
+  background: #182244;
+}
 .player-avatar.is-dst img {
   object-fit: contain;
   padding: 3px;

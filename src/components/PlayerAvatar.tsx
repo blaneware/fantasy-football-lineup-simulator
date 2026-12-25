@@ -37,7 +37,13 @@ export function PlayerAvatar({
       style={{
         width: px,
         height: px,
-        background: failed || !src ? colors.background : team ? `${team.color}33` : '#182244',
+        background: failed || !src
+          ? colors.background
+          : player.pos === 'DST'
+            ? '#182244'
+            : team
+              ? `${team.color}33`
+              : '#182244',
       }}
       aria-hidden="true"
     >

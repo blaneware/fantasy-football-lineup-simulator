@@ -307,7 +307,7 @@ export async function drawCompareShareCard(
 
     const avatarSize = count === 2 ? 72 : count === 3 ? 60 : 52
     const avatarX = 84
-    const avatarY = y0 + (count === 2 ? 22 : 16)
+    const avatarY = y0 + (count === 2 ? 22 : 14)
     const photo = photos[index]
     try {
       if (photo) drawAvatarImage(ctx, photo, player, avatarX, avatarY, avatarSize)
@@ -317,7 +317,7 @@ export async function drawCompareShareCard(
     }
 
     const textX = avatarX + avatarSize + 16
-    const nameY = y0 + (count === 2 ? 62 : 48)
+    const nameY = y0 + (count === 2 ? 62 : count === 3 ? 52 : 46)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = '#00FFF9'
@@ -329,9 +329,14 @@ export async function drawCompareShareCard(
 
     ctx.fillStyle = '#93A4C7'
     ctx.font = `500 ${metaSize}px Outfit, sans-serif`
-    ctx.fillText(fitText(ctx, `${player.team} · ${player.pos}  ·  ${player.matchup}`, 760), textX + 72, nameY + 34)
+    ctx.fillText(fitText(ctx, `${player.team} · ${player.pos}  ·  ${player.matchup}`, 760), textX + 72, nameY + 32)
 
-    const statsY = nameY + (count === 2 ? 108 : 86)
+    const barX = 96
+    const barW = 888
+    const barH = count === 2 ? 16 : 12
+    const barY = y0 + rowH - (count === 2 ? 28 : 16) - barH
+    const statsValueY = barY - 18
+    const statsLabelY = statsValueY - (count === 2 ? 34 : 28)
     const columns = [
       { label: 'AVG', value: pts(player.avg), x: 96 },
       { label: 'FLOOR', value: pts(player.floor), x: 320 },
@@ -341,16 +346,12 @@ export async function drawCompareShareCard(
     columns.forEach((column) => {
       ctx.fillStyle = '#93A4C7'
       ctx.font = `600 ${statLabelSize}px Outfit, sans-serif`
-      ctx.fillText(column.label, column.x, statsY)
+      ctx.fillText(column.label, column.x, statsLabelY)
       ctx.fillStyle = '#00FFF9'
       ctx.font = `700 ${statValueSize}px "IBM Plex Mono", monospace`
-      ctx.fillText(column.value, column.x, statsY + 36)
+      ctx.fillText(column.value, column.x, statsValueY)
     })
 
-    const barX = 96
-    const barW = 888
-    const barY = y0 + rowH - (count === 2 ? 48 : 36)
-    const barH = count === 2 ? 16 : 12
     ctx.fillStyle = '#0A122C'
     roundRect(ctx, barX, barY, barW, barH, barH / 2)
     ctx.fill()
@@ -385,7 +386,7 @@ export async function drawCompareShareCard(
       const y0 = rowsTop + index * (rowH + rowGap)
       const avatarSize = count === 2 ? 72 : count === 3 ? 60 : 52
       const avatarX = 84
-      const avatarY = y0 + (count === 2 ? 22 : 16)
+      const avatarY = y0 + (count === 2 ? 22 : 14)
       ctx.fillStyle = '#182244'
       ctx.fillRect(avatarX - 2, avatarY - 2, avatarSize + 4, avatarSize + 4)
       drawAvatarFallback(ctx, player, avatarX, avatarY, avatarSize)

@@ -195,14 +195,19 @@ export function Rankings({
           <span>Matchup</span>
           <span>Stats</span>
           <div className="rankings-head-metrics">
-            {SORT_COLUMNS.filter((column) => column.key !== 'rank').map((column) => (
+            {([
+              ['proj', 'Avg'],
+              ['floor', 'Floor'],
+              ['median', 'Med'],
+              ['ceiling', 'Ceil'],
+            ] as const).map(([key, label]) => (
               <button
-                key={column.key}
+                key={key}
                 type="button"
-                className={`rankings-head-btn ${sortKey === column.key ? 'on' : ''}`}
-                onClick={() => toggleSort(column.key)}
+                className={`rankings-head-btn ${sortKey === key ? 'on' : ''}`}
+                onClick={() => toggleSort(key)}
               >
-                {column.key === 'proj' ? 'Avg' : column.key === 'floor' ? 'Floor' : column.key === 'ceiling' ? 'Ceil' : 'Med'}
+                {label}
               </button>
             ))}
           </div>

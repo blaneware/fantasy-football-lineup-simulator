@@ -138,7 +138,7 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
           <h2 id={titleId}>Thanks for visiting!</h2>
           <p id={bodyId} className="lede support-thanks">
             Hey — thanks for stopping by! I built this free 10K-sim tool to make start/sit calls faster and clearer.
-            Trust your gut and good luck 🤘 — Blane (@theblaneware)
+            Trust your gut and good luck 🤘 — Blane
           </p>
         </div>
         <p className="eyebrow">{copy.eyebrow}</p>

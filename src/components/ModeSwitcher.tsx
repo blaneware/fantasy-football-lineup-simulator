@@ -27,8 +27,8 @@ export function ModeSwitcher({
         >
           <span className="mode-icon" aria-hidden="true">1v1</span>
           <span className="mode-copy">
-            <strong>Player vs. Player</strong>
-            <small>Compare 2, 3, or 4 players head-to-head across 10,000 sims</small>
+            <strong>Player vs. Player · Start or Sit</strong>
+            <small>Who should I start? Compare 2, 3, or 4 players across 10,000 sims.</small>
           </span>
         </button>
         <button

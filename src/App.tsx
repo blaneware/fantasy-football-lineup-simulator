@@ -124,7 +124,7 @@ export default function App() {
   }, [state])
 
   useEffect(() => {
-    document.title = `Week ${state.week} · Fantasy Football Lineup Simulator`
+    document.title = `Week ${state.week} Start or Sit — Who Should I Start? | Fantasy Football Lineup Simulator`
   }, [state.week])
 
   useEffect(() => {
@@ -438,7 +438,8 @@ export default function App() {
           <p className="eyebrow">Week {state.week} · {scoringLabel(state.scoring)}</p>
           <h1>Build any lineup. See the week before it happens.</h1>
           <p className="lede">
-            {PLAYER_COUNT} real 2026 players, current injury tags, official byes, and defense-vs-position ranks.
+            Who should I start? Use start or sit compares or a full lineup simulation.
+            {' '}{PLAYER_COUNT} real 2026 players, current injury tags, official byes, and defense-vs-position ranks.
             {byeTeams.length > 0 ? ` On bye: ${byeTeams.join(', ')}.` : ' Every team plays this week.'}
             {' '}No login required.
           </p>

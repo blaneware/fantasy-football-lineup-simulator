@@ -136,12 +136,12 @@ export function PlayerCompare({
   const leaderAvg = visibleResult?.rows[0]?.avg ?? 0
 
   return (
-    <section className="panel compare-panel" aria-label="Quick player compare">
+    <section className="panel compare-panel" aria-label="Who should I start? Quick compare">
       <div className="panel-head">
         <div>
-          <p className="eyebrow">Week {week} · {scoringName}</p>
-          <h2>Quick player compare</h2>
-          <p>Simulate 2, 3, or 4 players and rank them by average points.</p>
+          <p className="eyebrow">Week {week} · {scoringName} · Start or Sit</p>
+          <h2>Who Should I Start? Quick Compare</h2>
+          <p>Run a start or sit simulation for 2, 3, or 4 players and rank them most to least projected points.</p>
         </div>
         <button className="ghost" type="button" onClick={reset}>Clear</button>
       </div>
@@ -249,7 +249,7 @@ export function PlayerCompare({
 
       <div className="compare-actions">
         <button className="primary" type="button" onClick={run} disabled={!canRun}>
-          Run simulation
+          Run start/sit simulation
         </button>
         {!canRun ? <small>Pick {count} different players to rank them.</small> : null}
       </div>

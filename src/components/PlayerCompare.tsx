@@ -202,7 +202,7 @@ export function PlayerCompare({
       scoring: scoringName,
       verdict,
       players: sharePlayers(),
-      matchupUrl: compareShareUrl(window.location.search),
+      matchupUrl: compareShareUrl(week, scoring.preset, scoring.tePremium),
     }
   }
 
@@ -419,7 +419,7 @@ export function PlayerCompare({
             )
           })}
           <p className="lede compare-note">
-            Projections vary from week to week. Use this ranking as a guide, then trust your gut.
+            Projections vary from week to week. Trust your gut and good luck 🤘
             {visibleElapsed != null ? ` Ranked in ${Math.max(1, Math.round(visibleElapsed))} ms.` : ''}
           </p>
         </div>

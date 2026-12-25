@@ -209,7 +209,7 @@ export function drawCompareShareCard(
 
   ctx.fillStyle = '#93A4C7'
   ctx.font = '500 30px Outfit, sans-serif'
-  ctx.fillText('Projections vary. Trust your gut.', 120, 1188)
+  ctx.fillText('Trust your gut and good luck 🤘', 120, 1188)
   ctx.fillStyle = '#00FFF9'
   ctx.font = '700 34px Outfit, sans-serif'
   ctx.fillText('fflineupsimulator.blaneware.com', 120, 1240)

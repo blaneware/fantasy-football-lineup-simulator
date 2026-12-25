@@ -191,16 +191,16 @@ export function compareVerdict(
   }
 
   if (id === 'start') {
-    return { id, label: 'Start', tone: 'good', playerId: leader.playerId, subtitle: `Start ${name}` }
+    return { id, label: 'Start', tone: 'good', playerId: leader.playerId, subtitle: `Clear start edge for ${name}.` }
   }
   if (id === 'lean') {
-    return { id, label: 'Lean', tone: 'caution', playerId: leader.playerId, subtitle: `Lean ${name}` }
+    return { id, label: 'Lean', tone: 'caution', playerId: leader.playerId, subtitle: `Slight lean toward ${name}.` }
   }
   return {
     id,
     label: 'Close call',
     tone: 'muted',
     playerId: leader.playerId,
-    subtitle: 'Close call — either way, trust your gut.',
+    subtitle: 'Close call — tough one to call.',
   }
 }

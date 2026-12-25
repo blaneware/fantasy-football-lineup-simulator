@@ -18,6 +18,7 @@ try {
   const defense = await server.ssrLoadModule('/src/data/defense.ts')
   const players = await server.ssrLoadModule('/src/data/players.ts')
   const share = await server.ssrLoadModule('/src/lib/compareShare.ts')
+  const statLine = await server.ssrLoadModule('/src/lib/statLine.ts')
 
   assert(persist.DEFAULT_WEEK === 16, `Default week should be 16, got ${persist.DEFAULT_WEEK}`)
 
@@ -134,9 +135,10 @@ try {
     { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.52 },
     { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 11, ceiling: 26, firstPlaceRate: 0.48 },
   ], { a: 'Alpha', b: 'Beta' })
-  assert(twoStart?.label === 'Start' && twoStart.subtitle === 'Start Alpha', '2-player 63% should be Start')
-  assert(twoLean?.label === 'Lean' && twoLean.subtitle === 'Lean Alpha', '2-player 58% should be Lean')
-  assert(twoClose?.label === 'Close call', '2-player 52% should be Close call')
+  assert(twoStart?.label === 'Start' && twoStart.subtitle === 'Clear start edge for Alpha.', '2-player 63% should be Start')
+  assert(twoLean?.label === 'Lean' && twoLean.subtitle === 'Slight lean toward Alpha.', '2-player 58% should be Lean')
+  assert(twoClose?.label === 'Close call' && twoClose.subtitle === 'Close call — tough one to call.', '2-player 52% should be Close call')
+  assert(!`${twoStart?.subtitle} ${twoLean?.subtitle} ${twoClose?.subtitle}`.toLowerCase().includes('trust your gut'), 'Verdict lines should stay free of the sign-off')
 
   const fourStart = compare.compareVerdict([
     { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.51 },
@@ -170,18 +172,33 @@ try {
   assert(compare.sortCompareRows(sortRows, 'ceiling').map((row) => row.playerId).join(',') === 'c,a,b', 'Chase Upside should rank c first')
   assert(compare.sortCompareRows(sortRows, 'floor')[0].rank === 1, 'Sorted rows should be re-ranked from #1')
 
+  const cleanUrl = share.compareShareUrl(16, 'ppr')
+  assert(cleanUrl === 'https://fflineupsimulator.blaneware.com/?w=16&sc=ppr', `Clean share URL mismatch: ${cleanUrl}`)
+  assert(!cleanUrl.includes('l='), 'Share URL should not include empty lineup params')
+
   const post = share.compareShareText({
     week: 16,
     scoring: 'PPR',
-    verdict: twoStart,
+    scoringPreset: 'ppr',
+    verdict: twoClose,
     players: [
       { rank: 1, name: 'Jahmyr Gibbs', pos: 'RB', team: 'DET', matchup: 'vs NYG', avg: 21.6, floor: 14.7, ceiling: 28.8, firstPlaceRate: 0.377 },
       { rank: 2, name: 'Josh Allen', pos: 'QB', team: 'BUF', matchup: '@ DEN', avg: 20.6, floor: 14.1, ceiling: 27.2, firstPlaceRate: 0.322 },
     ],
-    matchupUrl: 'https://fflineupsimulator.blaneware.com/?w=16&sc=ppr',
+    matchupUrl: cleanUrl,
   })
-  assert(post.includes('Who should I start?') && post.includes('Trust your gut'), 'Share text should include the requested phrases')
+  const gutCount = post.toLowerCase().split('trust your gut').length - 1
+  assert(post.includes('Who should I start?') && post.includes('Trust your gut and good luck 🤘'), 'Share text should include the casual sign-off once')
+  assert(gutCount === 1, `Share text repeated the sign-off ${gutCount} times`)
+  assert(post.includes('#FFLineupSimulator') && !post.includes('#FantasyFootballSimulator'), 'Share text should use #FFLineupSimulator')
+  assert(post.includes(cleanUrl) && !post.includes('l=-'), 'Share text should use the clean week/scoring URL')
   assert(share.twitterWeightedLength(post) <= 280, `Share text is ${share.twitterWeightedLength(post)} weighted chars`)
+  assert(share.twitterWeightedLength('🤘') === 2, 'Emoji should count as 2 weighted characters')
+
+  assert(kelce, 'Travis Kelce should be in the pool')
+  const kelcePills = statLine.compareStatPills(week16.get(kelce.id))
+  assert(!kelcePills.some((pill) => pill.includes('rush yds')), `Kelce should hide 0 rush yds, got ${kelcePills.join(', ')}`)
+  assert(kelcePills.some((pill) => pill.includes('rec')), `Kelce should still show receiving stats, got ${kelcePills.join(', ')}`)
 
   console.log(`player compare checks passed in ${elapsed.toFixed(1)}ms for 4-player / 10,000 sims`)
 } finally {

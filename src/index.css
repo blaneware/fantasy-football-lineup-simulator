@@ -948,4 +948,8 @@ footer {
     grid-template-columns: 1fr 1fr;
   }
   .platform-tabs button { width: 100%; }
+  .import-modal .field input,
+  .import-modal textarea {
+    min-height: 44px;
+  }
 }

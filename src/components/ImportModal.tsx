@@ -250,6 +250,7 @@ function EspnTab({
   const [paste, setPaste] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pasteError, setPasteError] = useState<string | null>(null)
   const [league, setLeague] = useState<EspnLeagueImport | null>(null)
   const [privateOpen, setPrivateOpen] = useState(false)
   const parsedInput = useMemo(() => tryParseEspnLeagueInput(leagueInput), [leagueInput])
@@ -283,10 +284,10 @@ function EspnTab({
   function importPaste() {
     const parsed = parseRosterPaste(paste)
     if (parsed.matched.length === 0) {
-      setError('No simulator players matched that ESPN paste.')
+      setPasteError('No simulator players matched that ESPN paste.')
       return
     }
-    setError(null)
+    setPasteError(null)
     onImport({
       source: 'ESPN paste',
       slots,
@@ -370,7 +371,9 @@ function EspnTab({
       {error && <p className="form-error">{error}</p>}
       {league && (
         <div className="choice-list">
-          <p className="hint">{league.name} · {league.season} · pick your team</p>
+          <p className="hint">
+            {league.name} · {league.season} · {league.preferredTeamId != null ? 'your team is highlighted' : 'pick your team'}
+          </p>
           {teams.map((team) => {
             const mine = league.preferredTeamId === team.id
             return (
@@ -393,7 +396,7 @@ function EspnTab({
         <textarea value={paste} onChange={(event) => setPaste(event.target.value)} placeholder={'QB Josh Allen\nRB Jahmyr Gibbs\nWR Puka Nacua'} />
         {pasteStats && <p className="paste-preview">{previewLabel(pasteStats)}</p>}
         <button className="primary" onClick={importPaste}>Import pasted ESPN roster</button>
-        {error && <p className="form-error">{error}</p>}
+        {pasteError && <p className="form-error">{pasteError}</p>}
       </div>
       <ScreenshotShortcut onScreenshot={onScreenshot} />
     </div>

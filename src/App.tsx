@@ -984,6 +984,7 @@ export default function App() {
               </div>
               <button className="ghost" onClick={() => setShareOpen(false)}>Close</button>
             </div>
+            <div className="share-modal-body">
             <canvas ref={shareCanvasRef} className="share-preview" />
             <div className="quick-row">
               <button
@@ -1006,6 +1007,7 @@ export default function App() {
               <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
             </div>
             <p className="share-copy">{sharePostText(shareInput())}</p>
+            </div>
           </div>
         </div>
       )}

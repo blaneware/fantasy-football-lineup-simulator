@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PLAYERS } from '../data/players'
 import { teamLabel } from '../data/teams'
 import { compareShareText, compareShareUrl, emailShareUrl, facebookShareUrl, smsShareUrl } from '../lib/compareShare'
@@ -85,6 +85,9 @@ export function PlayerCompare({
   const [canNativeShare, setCanNativeShare] = useState(false)
   const [canCopyImage, setCanCopyImage] = useState(false)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
+  const sharePreviewRef = useRef<HTMLImageElement>(null)
+  const shareBodyRef = useRef<HTMLDivElement>(null)
+  const drawShareRef = useRef<() => void>(() => {})
 
   const selected = filledIds(slots)
   const scoringName = scoringLabel(scoring)
@@ -217,6 +220,9 @@ export function PlayerCompare({
       verdictSubtitle: verdict.subtitle,
       players: sharePlayers(),
     })
+    if (sharePreviewRef.current) {
+      sharePreviewRef.current.src = shareCanvasRef.current.toDataURL('image/png')
+    }
   }
 
   function openShare() {
@@ -224,8 +230,20 @@ export function PlayerCompare({
     setShareNote(null)
     setCanNativeShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function')
     setCanCopyImage(typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function')
-    window.requestAnimationFrame(() => drawShare())
   }
+
+  useLayoutEffect(() => {
+    drawShareRef.current = drawShare
+  })
+
+  useEffect(() => {
+    if (!shareOpen) return
+    const frame = window.requestAnimationFrame(() => {
+      drawShareRef.current()
+      if (shareBodyRef.current) shareBodyRef.current.scrollTop = 0
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [shareOpen, resultKey, week, scoringName])
 
   function shareTitle() {
     return `Who should I start? Week ${week} ${scoringName}`
@@ -519,7 +537,9 @@ export function PlayerCompare({
               </div>
               <button className="ghost" type="button" onClick={() => setShareOpen(false)}>Close</button>
             </div>
-            <canvas ref={shareCanvasRef} className="share-preview" />
+            <div className="share-modal-body" ref={shareBodyRef}>
+            <canvas ref={shareCanvasRef} className="share-canvas-source" aria-hidden="true" />
+            <img ref={sharePreviewRef} className="share-preview" alt="Start/sit share card preview" />
             <div className="share-actions">
               {canNativeShare ? (
                 <button className="primary" type="button" onClick={() => void nativeShare()}>More / Share…</button>
@@ -553,6 +573,7 @@ export function PlayerCompare({
             </div>
             {shareNote ? <p className="lede">{shareNote}</p> : null}
             <p className="share-copy">{compareShareText(shareInput())}</p>
+            </div>
           </div>
         </div>
       ) : null}

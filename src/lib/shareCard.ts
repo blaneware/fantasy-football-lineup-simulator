@@ -120,6 +120,15 @@ export function drawShareCard(canvas: HTMLCanvasElement, input: ShareCardInput):
   ctx.fillText('fflineupsimulator.blaneware.com', 120, 1240)
 }
 
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text
+  let value = text
+  while (value.length > 1 && ctx.measureText(`${value}…`).width > maxWidth) {
+    value = value.slice(0, -1)
+  }
+  return `${value}…`
+}
+
 function roundRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -164,6 +173,17 @@ export function drawCompareShareCard(
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
+  const count = Math.max(2, Math.min(4, input.players.length || 2))
+  const nameSize = count === 2 ? 40 : count === 3 ? 34 : 30
+  const metaSize = count === 2 ? 22 : 20
+  const statValueSize = count === 2 ? 30 : count === 3 ? 26 : 24
+  const statLabelSize = count === 2 ? 16 : 14
+  const rowsTop = 332
+  const rowsBottom = 1184
+  const rowGap = count === 2 ? 20 : 14
+  const rowH = (rowsBottom - rowsTop - rowGap * (count - 1)) / count
+  const scaleMax = Math.max(...input.players.map((player) => player.ceiling), 1)
+
   ctx.fillStyle = '#05091D'
   ctx.fillRect(0, 0, width, height)
   ctx.fillStyle = '#131B38'
@@ -174,45 +194,92 @@ export function drawCompareShareCard(
   ctx.stroke()
 
   ctx.fillStyle = '#00FFF9'
-  ctx.font = '700 28px Outfit, sans-serif'
-  ctx.fillText('WHO SHOULD I START?  ·  START OR SIT', 72, 110)
+  ctx.font = '700 40px Outfit, sans-serif'
+  ctx.fillText('WHO SHOULD I START?  ·  START OR SIT', 72, 112)
 
   ctx.fillStyle = '#93A4C7'
-  ctx.font = '500 22px Outfit, sans-serif'
-  ctx.fillText(`2026 Week ${input.week}  ·  ${input.scoring}  ·  10,000 sims`, 72, 148)
+  ctx.font = '500 26px Outfit, sans-serif'
+  ctx.fillText(`2026 Week ${input.week}  ·  ${input.scoring}  ·  10,000 sims`, 72, 156)
+
+  ctx.fillStyle = '#182244'
+  roundRect(ctx, 64, 180, 952, 128, 24)
+  ctx.fill()
+  ctx.strokeStyle = '#2A3A66'
+  ctx.lineWidth = 2
+  ctx.stroke()
 
   ctx.fillStyle = '#34d399'
-  ctx.font = '700 42px Outfit, sans-serif'
-  ctx.fillText(input.verdictLabel, 72, 214)
+  ctx.font = '700 52px Outfit, sans-serif'
+  ctx.fillText(fitText(ctx, input.verdictLabel, 900), 88, 236)
   ctx.fillStyle = '#F4F7FF'
-  ctx.font = '600 26px Outfit, sans-serif'
-  ctx.fillText(input.verdictSubtitle, 72, 254)
+  ctx.font = '600 28px Outfit, sans-serif'
+  const subtitle = wrapText(ctx, input.verdictSubtitle, 900)[0] ?? input.verdictSubtitle
+  ctx.fillText(fitText(ctx, subtitle, 900), 88, 280)
 
   input.players.forEach((player, index) => {
-    const y = 330 + index * 200
+    const y0 = rowsTop + index * (rowH + rowGap)
+    ctx.fillStyle = '#182244'
+    roundRect(ctx, 64, y0, 952, rowH, 22)
+    ctx.fill()
+
+    const nameY = y0 + (count === 2 ? 62 : 48)
     ctx.fillStyle = '#00FFF9'
-    ctx.font = '700 32px "IBM Plex Mono", monospace'
-    ctx.fillText(`#${player.rank}`, 72, y)
+    ctx.font = `700 ${nameSize}px "IBM Plex Mono", monospace`
+    ctx.fillText(`#${player.rank}`, 88, nameY)
     ctx.fillStyle = '#F4F7FF'
-    ctx.font = '700 32px Outfit, sans-serif'
-    ctx.fillText(player.name, 150, y)
+    ctx.font = `700 ${nameSize}px Outfit, sans-serif`
+    ctx.fillText(fitText(ctx, player.name, 820), 168, nameY)
+
     ctx.fillStyle = '#93A4C7'
-    ctx.font = '500 20px Outfit, sans-serif'
-    ctx.fillText(`${player.team} · ${player.pos}  ·  ${player.matchup}`, 150, y + 34)
+    ctx.font = `500 ${metaSize}px Outfit, sans-serif`
+    ctx.fillText(fitText(ctx, `${player.team} · ${player.pos}  ·  ${player.matchup}`, 880), 168, nameY + 34)
+
+    const statsY = nameY + (count === 2 ? 108 : 86)
+    const columns = [
+      { label: 'AVG', value: pts(player.avg), x: 96 },
+      { label: 'FLOOR', value: pts(player.floor), x: 320 },
+      { label: 'CEILING', value: pts(player.ceiling), x: 544 },
+      { label: '#1 FINISH', value: `${(player.firstPlaceRate * 100).toFixed(1)}%`, x: 768 },
+    ]
+    columns.forEach((column) => {
+      ctx.fillStyle = '#93A4C7'
+      ctx.font = `600 ${statLabelSize}px Outfit, sans-serif`
+      ctx.fillText(column.label, column.x, statsY)
+      ctx.fillStyle = '#00FFF9'
+      ctx.font = `700 ${statValueSize}px "IBM Plex Mono", monospace`
+      ctx.fillText(column.value, column.x, statsY + 36)
+    })
+
+    const barX = 96
+    const barW = 888
+    const barY = y0 + rowH - (count === 2 ? 48 : 36)
+    const barH = count === 2 ? 16 : 12
+    ctx.fillStyle = '#0A122C'
+    roundRect(ctx, barX, barY, barW, barH, barH / 2)
+    ctx.fill()
+    const floorX = barX + (player.floor / scaleMax) * barW
+    const ceilW = Math.max(barH, ((player.ceiling - player.floor) / scaleMax) * barW)
+    ctx.fillStyle = '#1d6d78'
+    roundRect(ctx, floorX, barY, Math.min(ceilW, barX + barW - floorX), barH, barH / 2)
+    ctx.fill()
+    const medianX = barX + (((player.floor + player.ceiling) / 2) / scaleMax) * barW
     ctx.fillStyle = '#00FFF9'
-    ctx.font = '700 28px "IBM Plex Mono", monospace'
-    ctx.fillText(`${pts(player.avg)} avg`, 72, y + 78)
-    ctx.fillStyle = '#93A4C7'
-    ctx.font = '500 20px Outfit, sans-serif'
-    ctx.fillText(`Floor ${pts(player.floor)}   Ceil ${pts(player.ceiling)}   #1 ${(player.firstPlaceRate * 100).toFixed(1)}%`, 220, y + 78)
+    ctx.fillRect(Math.min(barX + barW - 3, Math.max(barX, medianX)), barY - 2, 3, barH + 4)
   })
 
+  ctx.strokeStyle = '#2A3A66'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(72, 1208)
+  ctx.lineTo(1008, 1208)
+  ctx.stroke()
+
   ctx.fillStyle = '#93A4C7'
-  ctx.font = '500 22px Outfit, sans-serif'
-  ctx.fillText('Trust your gut and good luck 🤘', 72, 1248)
+  ctx.font = '500 24px Outfit, sans-serif'
+  ctx.fillText('Trust your gut and good luck 🤘', 72, 1254)
   ctx.fillStyle = '#00FFF9'
-  ctx.font = '700 24px Outfit, sans-serif'
-  ctx.fillText('fflineupsimulator.blaneware.com', 72, 1286)
+  ctx.font = '700 26px Outfit, sans-serif'
+  ctx.fillText('fflineupsimulator.blaneware.com', 72, 1294)
 }
 
 export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {

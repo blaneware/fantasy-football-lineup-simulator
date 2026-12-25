@@ -147,7 +147,7 @@ export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): voi
 export function sharePostText(input: ShareCardInput): string {
   const win = input.winProb == null ? 'a locked lineup' : `${pct(input.winProb)} win probability`
   return [
-    `My 2026 lineup just hit ${win} (${pts(input.youScore)} vs ${pts(input.oppScore)}) across 10,000 sims. Think your squad beats it? Run yours free:`,
+    `My 2026 Week ${input.week} lineup just hit ${win} (${pts(input.youScore)} vs ${pts(input.oppScore)}) across 10,000 sims. Think your squad beats it? Run yours free:`,
     input.matchupUrl,
     SHARE_HASHTAGS,
   ].join('\n')

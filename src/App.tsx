@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ImportModal } from './components/ImportModal'
 import type { ImportResult } from './lib/importLineup'
 import { InjuryBadge } from './components/InjuryBadge'
+import { ModeSwitcher, type SimMode } from './components/ModeSwitcher'
+import { PlayerCompare } from './components/PlayerCompare'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
 import { SupportPopup } from './components/SupportPopup'
@@ -99,6 +101,7 @@ export default function App() {
   const [email, setEmail] = useState('')
   const [emailSaved, setEmailSaved] = useState(() => Boolean(loadEmailSignup()))
   const [liveInjuries, setLiveInjuries] = useState<Record<string, InjuryRecord> | null>(null)
+  const [simMode, setSimMode] = useState<SimMode>('lineup')
   const weekStripRef = useRef<HTMLDivElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -125,6 +128,10 @@ export default function App() {
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(() => {
+    document.title = `Week ${state.week} · Fantasy Football Lineup Simulator`
+  }, [state.week])
 
   useEffect(() => {
     let cancelled = false
@@ -306,10 +313,20 @@ export default function App() {
       return current
     })
     setImportOpen(false)
+    setSimMode('lineup')
     setBoard('you')
     setMobileTab('lineup')
     const extra = result.unmatched.length > 0 ? ` · ${result.unmatched.length} unmatched` : ''
     setToast(`${result.source} imported${extra}`)
+  }
+
+  function chooseMode(mode: SimMode) {
+    setSimMode(mode)
+    if (mode === 'lineup') setMobileTab('lineup')
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(mode === 'player' ? 'player-compare' : 'lineup-workflow')
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }
 
   async function onEmailSubmit(event: FormEvent) {
@@ -341,7 +358,7 @@ export default function App() {
               <span>Fantasy Football</span>
               <span>Lineup Simulator</span>
             </strong>
-            <em>2026 weekly projector</em>
+            <em>2026 · Week {state.week}</em>
           </div>
         </div>
         <div className="week-strip" role="tablist" aria-label="NFL week" ref={weekStripRef}>
@@ -380,7 +397,7 @@ export default function App() {
           <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
             Custom scoring
           </button>
-          <button className="import-btn" onClick={() => setImportOpen(true)}>Import / Sync</button>
+          <button className="import-btn" onClick={() => { setSimMode('lineup'); setImportOpen(true) }}>Import / Sync</button>
           <button className="primary" onClick={() => setProOpen(true)}>Go Pro</button>
         </div>
       </header>
@@ -392,9 +409,23 @@ export default function App() {
         />
       )}
 
-      <section className="import-bar" aria-label="Import or sync your roster">
+      <ModeSwitcher mode={simMode} onChange={chooseMode} />
+
+      {simMode === 'player' ? (
+        <div id="player-compare">
+          <PlayerCompare
+            week={state.week}
+            scoring={state.scoring}
+            projections={projections}
+            liveInjuries={liveInjuries}
+            unavailableIds={unavailableIds}
+          />
+        </div>
+      ) : (
+      <>
+      <section className="import-bar" id="lineup-workflow" aria-label="Import or sync your roster">
         <div className="import-bar-copy">
-          <p className="eyebrow">No manual rebuild required</p>
+          <p className="eyebrow">Week {state.week} · No manual rebuild required</p>
           <h2>Import / Sync Your Roster — ESPN, Sleeper & Yahoo</h2>
           <p className="lede">Bring your real league roster in seconds. First-time visitors can skip building a team from scratch.</p>
           <div className="platform-badges" aria-label="Supported platforms">
@@ -418,7 +449,9 @@ export default function App() {
             {' '}No login required.
           </p>
           <div className="hero-actions" style={{ marginTop: 14 }}>
-            <button className="primary" onClick={openShareCard}>Share Result Card</button>
+            <button className="primary" onClick={() => chooseMode('player')}>Player vs. Player</button>
+            <button className="ghost" onClick={() => chooseMode('lineup')}>Lineup vs. Lineup</button>
+            <button className="ghost" onClick={openShareCard}>Share Result Card</button>
             <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
           </div>
         </div>
@@ -467,12 +500,14 @@ export default function App() {
         ))}
       </nav>
 
+      <ModeSwitcher mode={simMode} onChange={chooseMode} compact />
+
       <main className="layout">
         <section className={`panel lineup-panel ${mobileTab === 'lineup' ? 'show' : ''}`}>
           <div className="panel-head">
             <div>
               <h2>{board === 'you' ? 'Your lineup' : 'Opponent lineup'}</h2>
-              <p>{rosterSummary(state.slots)}</p>
+              <p>Week {state.week} · {rosterSummary(state.slots)}</p>
             </div>
             <div className="seg compact">
               <button className={board === 'you' ? 'on' : ''} onClick={() => setBoard('you')}>You</button>
@@ -569,7 +604,7 @@ export default function App() {
           <div className="panel-head">
             <div>
               <h2>Player pool</h2>
-              <p>{filteredPlayers.length} shown · {SKILL_COUNT} skill players</p>
+              <p>Week {state.week} · {filteredPlayers.length} shown · {SKILL_COUNT} skill players</p>
             </div>
             <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
               <option value="proj">Projected pts</option>
@@ -636,7 +671,7 @@ export default function App() {
       <section className={`panel outlook ${mobileTab === 'outlook' || mobileTab === 'lineup' ? 'show-desktop' : ''} ${mobileTab === 'outlook' ? 'show' : ''}`}>
         <div className="panel-head">
           <div>
-            <h2>Weekly outlook</h2>
+            <h2>Week {state.week} outlook</h2>
             <p>{summary.filled}/{summary.slots} slots filled</p>
           </div>
         </div>
@@ -688,7 +723,7 @@ export default function App() {
         <div className="panel-head">
           <div>
             <h2>Head-to-head simulator</h2>
-            <p>10,000 client-side trials · same week, same roster slots</p>
+            <p>10,000 client-side trials · Week {state.week} · same roster slots</p>
           </div>
           <button
             className="primary"
@@ -901,6 +936,8 @@ export default function App() {
           </div>
         )}
       </section>
+      </>
+      )}
 
       <footer>
         2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.

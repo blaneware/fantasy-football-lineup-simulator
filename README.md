@@ -26,7 +26,7 @@ The public site is meant to live at `https://fflineupsimulator.blaneware.com` on
 
 ## Monetization hooks
 
-Edit `src/config/monetization.ts` to manage owner hooks. Email signups and sponsor inquiries POST to the published Google Form (`googleForm.formResponseUrl`) and land in the linked Google Sheet. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner.
+Edit `src/config/monetization.ts` to manage owner hooks. Email signups, sponsor inquiries, and Go Pro waitlist interest POST to the published Google Form (`googleForm.formResponseUrl`) and land in the linked Google Sheet. The Go Pro modal pitches the planned 2027 Weekly Custom Roster Brief and keeps waitlist capture separate from the free playoff cheat-sheet email bar. If the form URL is empty, waitlist signups stay on-device in preview mode. Keep `partner.mode` on `"invite"` for the open sponsorship callout, or switch it to `"live"` to show a signed partner banner. See `docs/weekly-roster-brief-plan.md` for the 2027 offseason architecture and pricing plan.
 
 `playoffBreakdown.url` points at the $7 Custom Playoff Lineup Breakdown Shop item (`https://buymeacoffee.com/blaneware/extras?extra=614445`). `tipJar.url` stays on the generic tip page (`https://buymeacoffee.com/blaneware`). Those buttons and cards stay hidden if a URL is cleared. The weekly simulator stays free.
 

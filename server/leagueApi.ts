@@ -71,8 +71,8 @@ async function handleYahoo(_req: IncomingMessage, res: ServerResponse, url: URL)
     send(res, 200, {
       configured: yahooConfigured(),
       message: yahooConfigured()
-        ? 'Yahoo Developer credentials detected. Connect Yahoo to start OAuth.'
-        : 'Connect Yahoo (requires Yahoo Developer App credentials)',
+        ? 'Yahoo login is available on this host.'
+        : 'Yahoo login is not configured on this host.',
     })
     return
   }
@@ -81,7 +81,7 @@ async function handleYahoo(_req: IncomingMessage, res: ServerResponse, url: URL)
     if (!yahooConfigured()) {
       send(res, 503, {
         configured: false,
-        message: 'Connect Yahoo (requires Yahoo Developer App credentials)',
+        message: 'Yahoo login is not configured on this host.',
       })
       return
     }

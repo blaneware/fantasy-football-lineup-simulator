@@ -36,6 +36,25 @@ export interface EspnLeagueImport {
   slots: SlotCounts
   scoring: ScoringSettings
   teams: EspnTeam[]
+  preferredTeamId?: number
+}
+
+export interface EspnLeagueRef {
+  leagueId: string
+  seasonId?: string
+  teamId?: number
+}
+
+export type EspnImportErrorKind = 'invalid' | 'private' | 'unavailable' | 'not-found' | 'proxy' | 'other'
+
+export class EspnImportError extends Error {
+  kind: EspnImportErrorKind
+
+  constructor(kind: EspnImportErrorKind, message: string) {
+    super(message)
+    this.name = 'EspnImportError'
+    this.kind = kind
+  }
 }
 
 interface EspnPlayer {
@@ -76,13 +95,86 @@ function leagueUrl(season: string, leagueId: string): string {
   return `${ESPN_HOST}/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${leagueId}?view=mRoster&view=mTeam&view=mSettings`
 }
 
-function espnError(payload: EspnApiLeague | null, status: number): string {
+function isPrivateStatus(payload: EspnApiLeague | null, status: number): boolean {
   const detail = payload?.details?.[0]?.type
-  if (status === 401 || detail === 'AUTH_LEAGUE_NOT_VISIBLE') {
-    return 'This ESPN league is private. Add espn_s2 and SWID, or paste the roster instead.'
+  return status === 401 || status === 403 || detail === 'AUTH_LEAGUE_NOT_VISIBLE'
+}
+
+function espnFailure(payload: EspnApiLeague | null, status: number): EspnImportError {
+  if (isPrivateStatus(payload, status)) {
+    return new EspnImportError('private', 'ESPN blocked a public lookup for this league.')
   }
-  if (status === 404) return 'ESPN could not find that league ID for 2026 or 2025.'
-  return payload?.messages?.[0] || `ESPN request failed (${status}).`
+  if (status === 404) {
+    return new EspnImportError('not-found', 'ESPN could not find that league.')
+  }
+  return new EspnImportError('other', payload?.messages?.[0] || `ESPN request failed (${status}).`)
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  return /Failed to fetch|NetworkError|Load failed|network|CORS/i.test(error.message)
+}
+
+function queryValue(params: URLSearchParams, keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = params.get(key)?.trim()
+    if (value) return value
+  }
+  return undefined
+}
+
+function refFromParams(params: URLSearchParams): EspnLeagueRef | null {
+  const leagueId = queryValue(params, ['leagueId', 'leagueid', 'league_id'])
+  if (!leagueId || !/^\d{1,12}$/.test(leagueId)) return null
+  const seasonRaw = queryValue(params, ['seasonId', 'seasonid', 'season_id', 'season'])
+  const teamRaw = queryValue(params, ['teamId', 'teamid', 'team_id'])
+  const seasonId = seasonRaw && /^20\d{2}$/.test(seasonRaw) ? seasonRaw : undefined
+  const teamId = teamRaw && /^\d{1,4}$/.test(teamRaw) ? Number(teamRaw) : undefined
+  return { leagueId, seasonId, teamId }
+}
+
+export function parseEspnLeagueInput(raw: string): EspnLeagueRef {
+  const text = raw.trim()
+  if (!text) {
+    throw new EspnImportError('invalid', 'Paste your ESPN league URL or enter the numeric League ID.')
+  }
+  if (/^\d{1,12}$/.test(text)) return { leagueId: text }
+
+  const candidates = [text]
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(text) && /espn\.com|[?&]leagueId=/i.test(text)) {
+    candidates.push(text.startsWith('//') ? `https:${text}` : `https://${text.replace(/^\/+/, '')}`)
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate)
+      const fromQuery = refFromParams(url.searchParams)
+      if (fromQuery) return fromQuery
+      const hashQuery = url.hash.includes('?') ? url.hash.slice(url.hash.indexOf('?') + 1) : url.hash.replace(/^#/, '')
+      if (hashQuery.includes('=')) {
+        const fromHash = refFromParams(new URLSearchParams(hashQuery))
+        if (fromHash) return fromHash
+      }
+    } catch {
+      // Try query-string parsing below.
+    }
+  }
+
+  const query = text.includes('?') ? text.slice(text.indexOf('?') + 1) : text
+  if (query.includes('=')) {
+    const fromQuery = refFromParams(new URLSearchParams(query.replace(/^[?#]/, '')))
+    if (fromQuery) return fromQuery
+  }
+
+  throw new EspnImportError('invalid', 'Paste a full ESPN Fantasy URL or a numeric League ID.')
+}
+
+export function tryParseEspnLeagueInput(raw: string): EspnLeagueRef | null {
+  try {
+    return parseEspnLeagueInput(raw)
+  } catch {
+    return null
+  }
 }
 
 async function readLeague(url: string, init?: RequestInit): Promise<{ status: number; payload: EspnApiLeague | null }> {
@@ -97,7 +189,9 @@ async function readLeague(url: string, init?: RequestInit): Promise<{ status: nu
 }
 
 async function fetchSeason(leagueId: string, season: string, espnS2: string, swid: string): Promise<EspnApiLeague> {
-  const cookies = espnS2.trim() && swid.trim()
+  const cookies = Boolean(espnS2.trim() && swid.trim())
+  let proxyMissing = false
+
   if (cookies) {
     try {
       const proxy = await fetch('/api/espn-league', {
@@ -105,26 +199,48 @@ async function fetchSeason(leagueId: string, season: string, espnS2: string, swi
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leagueId, season, espnS2: espnS2.trim(), swid: swid.trim() }),
       })
-      if (proxy.ok) return (await proxy.json()) as EspnApiLeague
-      if (proxy.status !== 404) {
+      if (proxy.ok) {
+        const payload = (await proxy.json()) as EspnApiLeague
+        if (payload.teams) return payload
+      } else if (proxy.status === 404 || proxy.status === 405) {
+        proxyMissing = true
+      } else {
         const payload = (await proxy.json().catch(() => null)) as EspnApiLeague | null
-        throw new Error(espnError(payload, proxy.status))
+        throw espnFailure(payload, proxy.status)
       }
     } catch (error) {
-      if (error instanceof Error && !/Failed to fetch|proxy/i.test(error.message) && error.message !== 'Failed to fetch') {
-        if (!/404|Failed to fetch|NetworkError|proxy unavailable/i.test(error.message)) throw error
+      if (error instanceof EspnImportError) throw error
+      if (isNetworkFailure(error) || (error instanceof SyntaxError)) {
+        proxyMissing = true
+      } else {
+        throw error
       }
     }
   }
 
-  const direct = await readLeague(leagueUrl(season, leagueId), { credentials: 'omit' })
+  let direct: { status: number; payload: EspnApiLeague | null }
+  try {
+    direct = await readLeague(leagueUrl(season, leagueId), { credentials: 'omit' })
+  } catch (error) {
+    if (cookies && proxyMissing) {
+      throw new EspnImportError('proxy', 'Private league cookies need the import proxy.')
+    }
+    throw new EspnImportError('unavailable', isNetworkFailure(error) ? 'Could not reach ESPN from this browser.' : 'ESPN lookup failed.')
+  }
+
   if (direct.status === 200 && direct.payload?.teams) return direct.payload
   if (cookies) {
-    throw new Error(
-      'Private ESPN leagues need a server proxy because browsers cannot attach espn_s2/SWID cookies. Use Paste ESPN Roster, or run the local preview which includes the proxy.',
+    throw new EspnImportError(
+      proxyMissing ? 'proxy' : 'private',
+      proxyMissing
+        ? 'Private league cookies need the import proxy.'
+        : 'ESPN blocked that private league lookup.',
     )
   }
-  throw new Error(espnError(direct.payload, direct.status))
+  if (direct.status === 0) {
+    throw new EspnImportError('unavailable', 'Could not reach ESPN from this browser.')
+  }
+  throw espnFailure(direct.payload, direct.status)
 }
 
 function mapEspnPlayer(player: EspnPlayer | undefined): { local: Player | null; label: string } {
@@ -185,27 +301,46 @@ function parseTeam(team: EspnApiTeam): EspnTeam {
   }
 }
 
-export async function fetchEspnLeague(leagueIdRaw: string, espnS2 = '', swid = ''): Promise<EspnLeagueImport> {
-  const leagueId = leagueIdRaw.trim()
-  if (!/^\d{1,12}$/.test(leagueId)) throw new Error('Enter a numeric ESPN league ID.')
+function seasonsToTry(preferred?: string): string[] {
+  const seasons = [preferred, '2026', '2025'].filter((season): season is string => Boolean(season))
+  return [...new Set(seasons)]
+}
 
-  let lastError: Error | null = null
-  for (const season of ['2026', '2025']) {
+export async function fetchEspnLeague(leagueIdRaw: string, espnS2 = '', swid = ''): Promise<EspnLeagueImport> {
+  const ref = parseEspnLeagueInput(leagueIdRaw)
+  let lastError: EspnImportError | null = null
+  let sawPrivate = false
+  let sawUnavailable = false
+  let sawProxy = false
+
+  for (const season of seasonsToTry(ref.seasonId)) {
     try {
-      const payload = await fetchSeason(leagueId, season, espnS2, swid)
+      const payload = await fetchSeason(ref.leagueId, season, espnS2, swid)
       const teams = (payload.teams ?? []).map(parseTeam)
-      if (teams.length === 0) throw new Error('ESPN returned that league without teams.')
+      if (teams.length === 0) throw new EspnImportError('other', 'ESPN returned that league without teams.')
       return {
         season,
-        leagueId,
-        name: payload.settings?.name || `ESPN league ${leagueId}`,
+        leagueId: ref.leagueId,
+        name: payload.settings?.name || `ESPN league ${ref.leagueId}`,
         slots: slotsFromEspn(payload.settings?.rosterSettings?.lineupSlotCounts),
         scoring: scoringFromEspn(payload),
         teams,
+        preferredTeamId: ref.teamId,
       }
     } catch (error) {
-      lastError = error instanceof Error ? error : new Error('ESPN import failed.')
+      const failure = error instanceof EspnImportError
+        ? error
+        : new EspnImportError(isNetworkFailure(error) ? 'unavailable' : 'other', error instanceof Error ? error.message : 'ESPN import failed.')
+      lastError = failure
+      if (failure.kind === 'private') sawPrivate = true
+      if (failure.kind === 'unavailable') sawUnavailable = true
+      if (failure.kind === 'proxy') sawProxy = true
+      if (failure.kind === 'invalid') throw failure
     }
   }
-  throw lastError ?? new Error('ESPN import failed.')
+
+  if (sawProxy) throw new EspnImportError('proxy', lastError?.message || 'Private league cookies need the import proxy.')
+  if (sawPrivate) throw new EspnImportError('private', lastError?.message || 'ESPN blocked a public lookup for this league.')
+  if (sawUnavailable) throw new EspnImportError('unavailable', lastError?.message || 'Could not reach ESPN from this browser.')
+  throw lastError ?? new EspnImportError('other', 'ESPN import failed.')
 }

@@ -17,9 +17,10 @@ The public site is meant to live at `https://fflineupsimulator.blaneware.com` on
 
 ## League import
 
-- **Sleeper:** public read-only API. Enter a username, pick a 2026 league (falls back to 2025), and import roster, slots, and scoring.
-- **ESPN:** enter a league ID for public leagues. Private leagues can use optional `espn_s2` + `SWID` through the local `/api/espn-league` proxy, or **Paste ESPN Roster**.
-- **Yahoo:** paste a roster table/CSV immediately. Live OAuth sync reads `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET` on the server. When those are unset, the UI shows **Connect Yahoo (requires Yahoo Developer App credentials)**.
+- **Sleeper:** public read-only API. Enter a username, pick a 2026 league (falls back to 2025), and import roster, slots, and scoring. The Sleeper tab also has **Upload screenshot of your roster for quick import**.
+- **ESPN:** paste a full ESPN Fantasy URL or a numeric League ID for public leagues. If the URL includes `teamId`, that team is highlighted after lookup. Private-league cookies stay behind a collapsed **Private league?** toggle and only work when a host runs the local `/api/espn-league` proxy. On the public GitHub Pages site, **Paste ESPN Roster** is the reliable private-league path.
+- **Yahoo:** paste a roster table/CSV immediately. A live **Connect Yahoo** button appears only when `/api/yahoo/status` reports that server OAuth is configured. GitHub Pages has no Yahoo API routes, so the public site uses paste.
+- **Screenshot:** **Upload screenshot of your roster for quick import** from ESPN, Yahoo, Sleeper, or another app. OCR runs in the browser with `tesseract.js`, which loads only when you use Screenshot. The image stays on the device. Review the matched players, fix any misread names, then load the roster into the simulator.
 
 ## Monetization hooks
 

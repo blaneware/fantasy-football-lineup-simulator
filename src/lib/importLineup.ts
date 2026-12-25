@@ -3,6 +3,14 @@ import { emptyLineup, firstOpenSlot, slotEligible, slotInstances } from './lineu
 import type { LineupMap, Player, ScoringSettings, SlotCounts } from './types'
 import { presetSettings } from './scoring'
 
+export interface ImportResult {
+  source: string
+  slots: SlotCounts
+  scoring: ScoringSettings
+  lineup: LineupMap
+  unmatched: string[]
+}
+
 export interface ImportPayload {
   source: string
   slots?: SlotCounts

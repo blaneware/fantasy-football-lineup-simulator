@@ -21,6 +21,7 @@ import {
 } from '../lib/espn'
 import { parseRosterPaste } from '../lib/rosterPaste'
 import { fetchYahooStatus } from '../lib/yahoo'
+import { saveSleeperUsername } from '../lib/proWaitlist'
 import type { ScoringSettings, SlotCounts } from '../lib/types'
 
 export type { ImportResult }
@@ -158,6 +159,7 @@ function SleeperTab({
     setLeagues([])
     try {
       const user = await fetchSleeperUser(username)
+      saveSleeperUsername(user.username || username)
       const result = await fetchSleeperLeagues(user.user_id)
       setUserId(user.user_id)
       setSeason(result.season)

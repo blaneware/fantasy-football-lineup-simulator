@@ -920,12 +920,12 @@ textarea { min-height: 140px; resize: vertical; }
   text-align: center;
   line-height: 1.3;
 }
-.tip-link, footer a.tip-link, .playoff-offer-actions .tip-link, .post-sim-cta .tip-link {
+.tip-link, footer a.tip-link, .playoff-offer-actions .tip-link, .post-sim-cta .tip-link, .pro-support .tip-link {
   color: var(--cyan);
   text-decoration: none;
   font-size: 13px;
 }
-.tip-link:hover, footer a.tip-link:hover, .playoff-offer-actions .tip-link:hover, .post-sim-cta .tip-link:hover {
+.tip-link:hover, footer a.tip-link:hover, .playoff-offer-actions .tip-link:hover, .post-sim-cta .tip-link:hover, .pro-support .tip-link:hover {
   text-decoration: underline;
 }
 .sponsor-invite {
@@ -1147,6 +1147,51 @@ textarea { min-height: 140px; resize: vertical; }
 .ocr-detected summary { cursor: pointer; color: var(--cyan); }
 .ocr-unmatched { display: grid; gap: 4px; }
 .pro-features { margin: 0 0 14px; padding-left: 18px; color: var(--muted); line-height: 1.6; }
+.pro-modal {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px;
+}
+.pro-modal .panel-head { align-items: flex-start; margin-bottom: 8px; flex: 0 0 auto; }
+.pro-modal .panel-head > div { min-width: 0; flex: 1; }
+.pro-modal .panel-head p,
+.pro-modal .lede,
+.pro-modal .hint { white-space: normal; max-width: none; }
+.pro-modal .panel-head .ghost { flex: 0 0 auto; }
+.pro-modal-scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding-right: 2px;
+}
+.pro-pitch { margin-bottom: 8px; }
+.pro-pricing, .pro-disclaimer { margin: 0 0 8px; }
+.pro-waitlist-form, .pro-confirm { display: grid; gap: 10px; }
+.pro-scoring {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+.pro-scoring legend { color: var(--muted); font-size: 13px; padding: 0; }
+.pro-scoring .seg { width: 100%; }
+.pro-scoring .seg button { flex: 1; min-width: 64px; }
+.pro-confirm h3 { font-size: 18px; letter-spacing: -0.03em; }
+.pro-modal-footer {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pro-support { display: grid; gap: 8px; margin-top: 12px; }
+.pro-modal .field input { min-height: 44px; }
+.pro-modal .quick-row .link-btn { line-height: 1.25; text-align: center; }
 .share-preview {
   display: block;
   max-height: 360px;
@@ -1610,4 +1655,16 @@ footer {
   .import-modal textarea {
     min-height: 44px;
   }
+  .pro-modal {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+    padding: 12px;
+  }
+  .pro-scoring .seg { flex-wrap: wrap; }
+  .pro-modal .panel-head h2 { font-size: 18px; }
+  .pro-pitch, .pro-modal .hint, .pro-modal .lede { font-size: 13px; line-height: 1.4; }
+  .pro-modal-footer .quick-row .primary,
+  .pro-modal-footer .quick-row .ghost,
+  .pro-modal-footer .quick-row .link-btn { width: 100%; justify-content: center; }
+  .pro-support .link-btn { width: 100%; }
 }

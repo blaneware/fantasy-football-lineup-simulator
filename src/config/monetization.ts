@@ -4,12 +4,13 @@
  * The core simulator stays 100% free. Drop real URLs into the placeholders
  * below — no other files need to change.
  *
- * Email capture & sponsor inquiries (Google Forms):
- *   Both forms POST to `googleForm.formResponseUrl`, which appends a row to
+ * Email capture, sponsor inquiries, and Pro waitlist (Google Forms):
+ *   These POST to `googleForm.formResponseUrl`, which appends a row to
  *   the linked Google Sheet. Field entry IDs live in `googleForm.fields`.
  *   Leave `formResponseUrl` empty to keep signups on-device only.
  *   Optional webhook fallbacks (`emailEndpoint`, `sponsorEndpoint`) are used
- *   only when the Google Form URL is empty.
+ *   only when the Google Form URL is empty. The Pro waitlist uses type
+ *   `pro_waitlist` and does not change the cheat-sheet email bar.
  *
  * Partner slot:
  *   `partner.mode = "invite"` shows the open sponsorship invite.
@@ -38,7 +39,10 @@
  *
  * Go Pro:
  *   Set `pro.checkoutUrl` to a Stripe Payment Link.
- *   If checkout is empty, the Pro modal uses `pro.waitlistUrl` or the email bar.
+ *   If checkout is empty, the Pro modal captures Weekly Custom Roster Brief
+ *   waitlist interest in-modal. Signups save locally and POST to the existing
+ *   Google Form when `googleForm.formResponseUrl` is set. The cheat-sheet
+ *   email bar stays a separate flow.
  */
 export const BUY_ME_A_COFFEE_TIP_URL = 'https://buymeacoffee.com/blaneware'
 export const PLAYOFF_BREAKDOWN_URL = 'https://buymeacoffee.com/blaneware/extras?extra=614445'
@@ -57,6 +61,7 @@ export const monetization = {
     types: {
       emailSignup: 'email_signup',
       sponsorInquiry: 'sponsor_inquiry',
+      proWaitlist: 'pro_waitlist',
     },
     fields: {
       email: 'entry.1260361346',
@@ -135,14 +140,17 @@ export const monetization = {
     },
   },
   pro: {
-    priceLabel: '$29/season',
+    priceLabel: '2027 waitlist',
     checkoutUrl: '',
     waitlistUrl: '',
+    waitlistStorageKey: 'ffls-pro-waitlist-v1',
+    sleeperUsernameStorageKey: 'ffls-sleeper-username-v1',
+    plannedPricing: '$6–$9/mo or $25–$29 Season Pass',
     features: [
-      'Unlimited Sleeper multi-league sync',
-      'Playoff path simulator',
-      'Waiver wire optimizer',
-      'Ad-free mode',
+      'Tuesday ~7 AM CST brief, right after Monday Night Football',
+      'New injuries and depth-chart / starter shifts on your roster',
+      'Snap and touch-share swings, trades, and schedule changes',
+      'Early start/sit flags for the upcoming week',
     ],
   },
 } as const

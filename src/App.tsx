@@ -1023,11 +1023,8 @@ export default function App() {
       )}
       {proOpen && (
         <ProModal
+          scoring={state.scoring}
           onClose={() => setProOpen(false)}
-          onWaitlist={() => {
-            setProOpen(false)
-            document.querySelector('.email-bar')?.scrollIntoView({ behavior: 'smooth' })
-          }}
         />
       )}
       {sponsorOpen && (

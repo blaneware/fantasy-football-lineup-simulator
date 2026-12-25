@@ -33,6 +33,7 @@ import {
   slotInstances,
   slotTotal,
 } from './lib/lineup'
+import { matchupLabel } from './lib/matchup'
 import { loadState, saveState, shareUrl } from './lib/persist'
 import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
@@ -67,13 +68,6 @@ function cloneState(state: AppState): AppState {
     lineup: { ...state.lineup },
     opponent: { ...state.opponent },
   }
-}
-
-function matchupText(proj: PlayerProjection): string {
-  if (proj.bye) return 'BYE'
-  const side = proj.home ? 'vs' : '@'
-  const pos = proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos
-  return `${side} ${proj.opponent} · #${proj.oppRank} vs ${pos}`
 }
 
 function PosPill({ pos }: { pos: string }) {
@@ -578,7 +572,7 @@ export default function App() {
                         {proj.bye ? (
                           <em className="badge tough">BYE · swap</em>
                         ) : (
-                          <em className={`badge ${proj.grade?.toLowerCase()}`}>{proj.grade} · {matchupText(proj)}</em>
+                          <em className={`badge ${proj.grade?.toLowerCase()}`}>{proj.grade} · {matchupLabel(proj)}</em>
                         )}
                         <strong>{pts(proj.points)}</strong>
                       </span>
@@ -654,7 +648,7 @@ export default function App() {
                     </small>
                   </span>
                   <span className="match">
-                    {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupText(proj)}</em>}
+                    {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupLabel(proj)}</em>}
                   </span>
                   <span className="nums">
                     <strong>{pts(proj.points)}</strong>

@@ -11,9 +11,11 @@ import {
   type PlayerCompareSuccess,
 } from '../lib/playerCompare'
 import { positionClass, positionLabel } from '../lib/positions'
+import { MATCHUP_RANK_LEGEND } from '../lib/matchup'
 import { scoringLabel } from '../lib/scoring'
 import type { InjuryRecord, PlayerProjection, ScoringSettings } from '../lib/types'
 import { InjuryBadge } from './InjuryBadge'
+import { MatchupBadge } from './MatchupBadge'
 
 const EMPTY_SLOTS: Array<string | null> = [null, null]
 
@@ -159,6 +161,7 @@ export function PlayerCompare({
         </div>
         <small>Week {week} · {scoringName} · {COMPARE_TRIALS.toLocaleString()} sims</small>
       </div>
+      <p className="compare-legend">{MATCHUP_RANK_LEGEND}</p>
 
       <div className="compare-slots">
         {slots.map((id, index) => {
@@ -185,6 +188,7 @@ export function PlayerCompare({
                       <small>
                         {proj.player.team} · {positionLabel(proj.player.pos)} · {proj.bye ? 'BYE' : `${pts(proj.points)} proj`}
                       </small>
+                      <MatchupBadge proj={proj} />
                     </span>
                   </>
                 ) : (
@@ -229,6 +233,7 @@ export function PlayerCompare({
                       <InjuryBadge record={injury} compact />
                     </b>
                     <small>{player.team} · {positionLabel(player.pos)}</small>
+                    {proj ? <MatchupBadge proj={proj} /> : null}
                   </span>
                   <span className="nums">
                     <strong>{proj?.bye ? 'BYE' : pts(proj?.points ?? 0)}</strong>
@@ -271,6 +276,7 @@ export function PlayerCompare({
                       <InjuryBadge record={injury} compact />
                     </b>
                     <small>{proj.player.team} · {positionLabel(proj.player.pos)}</small>
+                    <MatchupBadge proj={proj} />
                   </div>
                   <div className="compare-bar" aria-hidden="true">
                     <i style={{ width: `${width}%` }} />

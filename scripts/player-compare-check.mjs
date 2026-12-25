@@ -14,6 +14,8 @@ try {
   const projectionsLib = await server.ssrLoadModule('/src/lib/projections.ts')
   const scoring = await server.ssrLoadModule('/src/lib/scoring.ts')
   const compare = await server.ssrLoadModule('/src/lib/playerCompare.ts')
+  const matchup = await server.ssrLoadModule('/src/lib/matchup.ts')
+  const defense = await server.ssrLoadModule('/src/data/defense.ts')
   const players = await server.ssrLoadModule('/src/data/players.ts')
 
   assert(persist.DEFAULT_WEEK === 16, `Default week should be 16, got ${persist.DEFAULT_WEEK}`)
@@ -88,6 +90,36 @@ try {
   assert(unavailable.ok, 'Unavailable compare should still run')
   const allenOut = unavailable.rows.find((row) => row.playerId === allen.id)
   assert(allenOut && allenOut.avg === 0 && allenOut.rank === 2, 'Unavailable players should score 0 and rank last')
+
+  assert(projectionsLib.matchupGrade(1) === 'Tough', 'Rank 1 should be Tough')
+  assert(projectionsLib.matchupGrade(10) === 'Tough', 'Rank 10 should be Tough')
+  assert(projectionsLib.matchupGrade(11) === 'Neutral', 'Rank 11 should be Neutral')
+  assert(projectionsLib.matchupGrade(22) === 'Neutral', 'Rank 22 should be Neutral')
+  assert(projectionsLib.matchupGrade(23) === 'Easy', 'Rank 23 should be Easy')
+  assert(projectionsLib.matchupGrade(32) === 'Easy', 'Rank 32 should be Easy')
+  assert(projectionsLib.matchupFactor(1) < projectionsLib.matchupFactor(32), 'Rank 1 must be tougher than rank 32')
+
+  const week7 = projectionsLib.projectPool(7, ppr)
+  const week15 = projectionsLib.projectPool(15, ppr)
+  const allen16 = matchup.matchupSummary(week16.get(allen.id))
+  const allen15 = matchup.matchupSummary(week15.get(allen.id))
+  const allen7 = matchup.matchupSummary(week7.get(allen.id))
+  const denQbRank = defense.ranksFor('DEN').QB
+  const chiQbRank = defense.ranksFor('CHI').QB
+
+  assert(allen16.opponent === 'DEN' && allen16.home === false, `Week 16 Allen should be @ DEN, got ${allen16.label}`)
+  assert(allen16.oppRank === denQbRank, `Week 16 Allen rank should match DEN QB rank ${denQbRank}`)
+  assert(allen16.label === `@ DEN · #${denQbRank} vs QB`, `Week 16 Allen label mismatch: ${allen16.label}`)
+  assert(allen16.grade === projectionsLib.matchupGrade(denQbRank), 'Week 16 Allen grade should follow rank convention')
+  assert(allen16.badgeClass === allen16.grade.toLowerCase(), 'Week 16 Allen badge class should match grade')
+
+  assert(allen15.opponent === 'CHI' && allen15.home === true, `Week 15 Allen should be vs CHI, got ${allen15.label}`)
+  assert(allen15.oppRank === chiQbRank, `Week 15 Allen rank should match CHI QB rank ${chiQbRank}`)
+  assert(allen15.label === `vs CHI · #${chiQbRank} vs QB`, `Week 15 Allen label mismatch: ${allen15.label}`)
+  assert(allen15.label !== allen16.label, 'Changing week should change the matchup label')
+
+  assert(allen7.bye && allen7.label === 'BYE' && allen7.badgeClass === 'tough', 'Week 7 Allen should show BYE')
+  assert(allen7.opponent == null && allen7.oppRank == null, 'Bye weeks should not invent an opponent or rank')
 
   console.log(`player compare checks passed in ${elapsed.toFixed(1)}ms for 4-player / 10,000 sims`)
 } finally {

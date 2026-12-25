@@ -266,8 +266,19 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
   gap: 10px;
   margin-bottom: 12px;
 }
-.compare-toolbar small, .compare-actions small, .compare-metric-label, .compare-note {
+.compare-toolbar small, .compare-actions small, .compare-metric-label, .compare-note, .compare-legend {
   color: var(--muted);
+}
+.compare-legend {
+  margin: -4px 0 12px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.compare-pick-copy .badge, .compare-option .badge, .compare-row-head .badge {
+  justify-self: start;
+  margin-top: 4px;
+  white-space: normal;
+  max-width: 100%;
 }
 .compare-slots {
   display: grid;
@@ -323,6 +334,7 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
   align-items: center;
   min-height: 52px;
 }
+.compare-option .who { gap: 4px; }
 .compare-actions {
   display: flex;
   flex-wrap: wrap;

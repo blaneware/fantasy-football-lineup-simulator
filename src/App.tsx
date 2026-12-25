@@ -903,7 +903,7 @@ export default function App() {
 
       <footer>
         2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.
-        League import uses Sleeper’s public API, ESPN’s fantasy reads API, and Yahoo paste/OAuth wiring.
+        League import uses Sleeper’s public API, ESPN’s fantasy reads API, and Yahoo roster paste.
         Slot counts, scoring, week, and both lineups persist in the URL and local storage. Core simulator is free.
         {isLiveOffer(monetization.tipJar) && (
           <>

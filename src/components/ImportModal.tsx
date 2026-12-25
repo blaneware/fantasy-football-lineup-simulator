@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { fillImportedLineup } from '../lib/importLineup'
 import {
   fetchSleeperLeagues,
@@ -10,9 +10,15 @@ import {
   slotsFromSleeper,
   type SleeperLeague,
 } from '../lib/sleeper'
-import { fetchEspnLeague, type EspnLeagueImport, type EspnTeam } from '../lib/espn'
+import {
+  EspnImportError,
+  fetchEspnLeague,
+  tryParseEspnLeagueInput,
+  type EspnLeagueImport,
+  type EspnTeam,
+} from '../lib/espn'
 import { parseRosterPaste } from '../lib/rosterPaste'
-import { fetchYahooStatus, type YahooStatus } from '../lib/yahoo'
+import { fetchYahooStatus } from '../lib/yahoo'
 import type { LineupMap, ScoringSettings, SlotCounts } from '../lib/types'
 
 export interface ImportResult {
@@ -24,6 +30,39 @@ export interface ImportResult {
 }
 
 type Platform = 'sleeper' | 'espn' | 'yahoo'
+
+function pastePreview(raw: string): { matched: number; unmatched: number } | null {
+  if (!raw.trim()) return null
+  const parsed = parseRosterPaste(raw)
+  return { matched: parsed.matched.length, unmatched: parsed.unmatched.length }
+}
+
+function previewLabel(preview: { matched: number; unmatched: number }): string {
+  const players = `${preview.matched} player${preview.matched === 1 ? '' : 's'} recognized`
+  if (preview.unmatched === 0) return players
+  return `${players} · ${preview.unmatched} unmatched`
+}
+
+function espnLookupMessage(error: unknown, usedCookies: boolean): string {
+  if (error instanceof EspnImportError) {
+    if (error.kind === 'invalid') return error.message
+    if (error.kind === 'private') {
+      return usedCookies
+        ? 'ESPN still blocked that private league. Paste your roster below — that is the fastest path on a phone. Cookie import only works when this site is running with the import proxy.'
+        : 'This ESPN league looks private, so a public lookup was blocked. Paste your roster below (fastest on a phone). You can also ask your commissioner to make the league public for a minute, or open Private league if you are using a host with the import proxy.'
+    }
+    if (error.kind === 'proxy') {
+      return 'Private league cookies only work when this site is running with the import proxy. On this public site, paste your roster below instead.'
+    }
+    if (error.kind === 'unavailable') {
+      return 'This site could not load that ESPN league from the browser. Paste your roster below — copy it straight from your ESPN team page.'
+    }
+    if (error.kind === 'not-found') {
+      return 'ESPN could not find that league. Check the URL or League ID, or paste your roster below.'
+    }
+  }
+  return 'Could not load that ESPN league. Paste your roster below to keep going.'
+}
 
 export function ImportModal({
   slots,
@@ -58,7 +97,7 @@ export function ImportModal({
         <div className="panel-head">
           <div>
             <h2 id="import-title">Import League / Roster</h2>
-            <p>Sleeper, ESPN, and Yahoo — live import or paste. No simulator login.</p>
+            <p>Sleeper live import, or paste an ESPN / Yahoo roster. No simulator login.</p>
           </div>
           <button className="ghost" onClick={onClose}>Close</button>
         </div>
@@ -179,23 +218,26 @@ function EspnTab({
   scoring: ScoringSettings
   onImport: (result: ImportResult) => void
 }) {
-  const [leagueId, setLeagueId] = useState('')
+  const [leagueInput, setLeagueInput] = useState('')
   const [espnS2, setEspnS2] = useState('')
   const [swid, setSwid] = useState('')
   const [paste, setPaste] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [league, setLeague] = useState<EspnLeagueImport | null>(null)
-  const [helpOpen, setHelpOpen] = useState(false)
+  const [privateOpen, setPrivateOpen] = useState(false)
+  const parsedInput = useMemo(() => tryParseEspnLeagueInput(leagueInput), [leagueInput])
+  const pasteStats = useMemo(() => pastePreview(paste), [paste])
+  const usedCookies = Boolean(espnS2.trim() && swid.trim())
 
   async function lookup() {
     setBusy(true)
     setError(null)
     setLeague(null)
     try {
-      setLeague(await fetchEspnLeague(leagueId, espnS2, swid))
+      setLeague(await fetchEspnLeague(leagueInput, espnS2, swid))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ESPN lookup failed.')
+      setError(espnLookupMessage(err, usedCookies))
     } finally {
       setBusy(false)
     }
@@ -218,6 +260,7 @@ function EspnTab({
       setError('No simulator players matched that ESPN paste.')
       return
     }
+    setError(null)
     onImport({
       source: 'ESPN paste',
       slots,
@@ -227,53 +270,102 @@ function EspnTab({
     })
   }
 
+  const teams = league
+    ? [...league.teams].sort((a, b) => {
+        if (a.id === league.preferredTeamId) return -1
+        if (b.id === league.preferredTeamId) return 1
+        return 0
+      })
+    : []
+
   return (
     <div className="import-body">
       <p className="lede">
-        Public ESPN leagues load from the league ID. Private leagues need espn_s2 and SWID, or the paste box below.
+        Paste your ESPN league URL or League ID for a public league. Private leagues are fastest with Paste ESPN Roster.
       </p>
+      <a className="ghost link-btn import-open-link" href="https://fantasy.espn.com/football/" target="_blank" rel="noreferrer">
+        Open ESPN Fantasy
+      </a>
+      <ol className="import-steps">
+        <li>Open ESPN Fantasy and go to your league or team page.</li>
+        <li>On a phone, copy the page link. On a computer, copy the URL from the address bar.</li>
+        <li>Paste that URL or the League ID below, then tap Load ESPN league.</li>
+      </ol>
       <label className="field">
-        ESPN League ID
-        <input value={leagueId} onChange={(event) => setLeagueId(event.target.value)} placeholder="e.g. 899513" inputMode="numeric" />
+        ESPN league URL or League ID
+        <input
+          value={leagueInput}
+          onChange={(event) => setLeagueInput(event.target.value)}
+          placeholder="Paste ESPN URL or League ID"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
       </label>
-      <div className="cookie-grid">
-        <label className="field">
-          espn_s2 <span className="optional">optional</span>
-          <input value={espnS2} onChange={(event) => setEspnS2(event.target.value)} placeholder="Private league cookie" autoComplete="off" />
-        </label>
-        <label className="field">
-          SWID <span className="optional">optional</span>
-          <input value={swid} onChange={(event) => setSwid(event.target.value)} placeholder="{XXXXXXXX-XXXX-...}" autoComplete="off" />
-        </label>
-      </div>
-      <button className="ghost help-toggle" onClick={() => setHelpOpen((open) => !open)}>
-        How to find these
+      {parsedInput && (
+        <p className="hint">
+          League {parsedInput.leagueId}
+          {parsedInput.seasonId ? ` · ${parsedInput.seasonId}` : ''}
+          {parsedInput.teamId != null ? ` · team ${parsedInput.teamId}` : ''}
+        </p>
+      )}
+      <button className="ghost private-toggle" onClick={() => setPrivateOpen((open) => !open)} aria-expanded={privateOpen}>
+        {privateOpen ? 'Hide private league options' : 'Private league?'}
       </button>
-      {helpOpen && (
-        <div className="help-box">
-          Log in at fantasy.espn.com, open DevTools → Application → Cookies → fantasy.espn.com, then copy espn_s2 and SWID.
-          Cookies stay in this browser session and are only sent to the local import proxy for private leagues.
+      {privateOpen && (
+        <div className="help-box private-box">
+          <p>
+            Private ESPN leagues cannot use a one-click ESPN login. Fastest on a phone: paste your roster below.
+            You can also ask your commissioner to briefly set the league public.
+          </p>
+          <p>
+            espn_s2 and SWID cookies only work if this site is running with the import proxy.
+            They do not work on the public GitHub Pages site by themselves.
+          </p>
+          <div className="cookie-grid">
+            <label className="field">
+              espn_s2
+              <input value={espnS2} onChange={(event) => setEspnS2(event.target.value)} placeholder="Private league cookie" autoComplete="off" />
+            </label>
+            <label className="field">
+              SWID
+              <input value={swid} onChange={(event) => setSwid(event.target.value)} placeholder="{XXXXXXXX-XXXX-...}" autoComplete="off" />
+            </label>
+          </div>
+          <p className="hint">
+            On a computer: log in at ESPN, open the browser cookie list for fantasy.espn.com, then copy espn_s2 and SWID.
+            Use this only with a host that runs the import proxy, such as local preview.
+          </p>
         </div>
       )}
       <button className="primary" disabled={busy} onClick={() => void lookup()}>
-        {busy ? 'Fetching ESPN…' : 'Fetch ESPN league'}
+        {busy ? 'Loading ESPN…' : 'Load ESPN league'}
       </button>
       {league && (
         <div className="choice-list">
           <p className="hint">{league.name} · {league.season} · pick your team</p>
-          {league.teams.map((team) => (
-            <button key={team.id} className="choice" onClick={() => importTeam(team)}>
-              <b>{team.name}</b>
-              <small>{team.starters.length} matched starters</small>
-            </button>
-          ))}
+          {teams.map((team) => {
+            const mine = league.preferredTeamId === team.id
+            return (
+              <button key={team.id} className={`choice${mine ? ' mine' : ''}`} onClick={() => importTeam(team)}>
+                <b>{team.name}{mine ? ' · Your team' : ''}</b>
+                <small>{team.starters.length} matched starters</small>
+              </button>
+            )
+          })}
         </div>
       )}
       <div className="paste-block">
         <h3>Paste ESPN Roster</h3>
-        <p className="hint">For private-league managers who do not want to grab cookies. One player per line is enough.</p>
+        <p className="hint">Copy straight from your ESPN team page and paste. Positions and junk strip automatically.</p>
+        <ol className="import-steps">
+          <li>Open your ESPN team page.</li>
+          <li>Select your roster and copy it.</li>
+          <li>Paste it below and import.</li>
+        </ol>
         <textarea value={paste} onChange={(event) => setPaste(event.target.value)} placeholder={'QB Josh Allen\nRB Jahmyr Gibbs\nWR Puka Nacua'} />
-        <button className="ghost" onClick={importPaste}>Import pasted ESPN roster</button>
+        {pasteStats && <p className="paste-preview">{previewLabel(pasteStats)}</p>}
+        <button className="primary" onClick={importPaste}>Import pasted ESPN roster</button>
       </div>
       {error && <p className="form-error">{error}</p>}
     </div>
@@ -291,13 +383,11 @@ function YahooTab({
 }) {
   const [paste, setPaste] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [status, setStatus] = useState<YahooStatus>({
-    configured: false,
-    message: 'Connect Yahoo (requires Yahoo Developer App credentials)',
-  })
+  const [yahooReady, setYahooReady] = useState(false)
+  const pasteStats = useMemo(() => pastePreview(paste), [paste])
 
   useEffect(() => {
-    void fetchYahooStatus().then(setStatus)
+    void fetchYahooStatus().then((status) => setYahooReady(status.configured))
   }, [])
 
   function importPaste() {
@@ -319,28 +409,30 @@ function YahooTab({
   return (
     <div className="import-body">
       <p className="lede">
-        Paste a Yahoo roster table, CSV, or player list. Slot labels like QB, W/R/T, DEF, BN, and IR are stripped automatically.
+        Open your Yahoo team, copy the roster, and paste it below. Slot labels like QB, W/R/T, DEF, BN, and IR are stripped automatically.
       </p>
-      <textarea
-        value={paste}
-        onChange={(event) => setPaste(event.target.value)}
-        placeholder={'QB  Josh Allen  BUF\nRB  Jahmyr Gibbs  DET\nW/R/T  Puka Nacua  LAR\nDEF  Chiefs  KC'}
-      />
-      <button className="primary" onClick={importPaste}>Import Yahoo roster</button>
-      <div className="oauth-box">
-        <h3>Yahoo OAuth2 sync</h3>
-        <p className="hint">
-          Live Yahoo API sync uses server env vars YAHOO_CLIENT_ID and YAHOO_CLIENT_SECRET.
-          The client secret never ships to the browser.
-        </p>
-        {status.configured ? (
-          <a className="primary link-btn" href="/api/yahoo/start">Connect Yahoo</a>
-        ) : (
-          <button className="ghost" disabled>
-            Connect Yahoo (requires Yahoo Developer App credentials)
-          </button>
-        )}
-        <p className="hint">{status.message}</p>
+      <a className="ghost link-btn import-open-link" href="https://football.fantasysports.yahoo.com/" target="_blank" rel="noreferrer">
+        Open Yahoo Fantasy
+      </a>
+      <ol className="import-steps">
+        <li>Open your team.</li>
+        <li>Copy your roster.</li>
+        <li>Paste below.</li>
+      </ol>
+      {yahooReady ? (
+        <a className="ghost link-btn" href="/api/yahoo/start">Connect Yahoo</a>
+      ) : (
+        <p className="hint">Direct Yahoo login sync isn’t live yet. Fast paste is the quickest path.</p>
+      )}
+      <div className="paste-block">
+        <h3>Paste Yahoo Roster</h3>
+        <textarea
+          value={paste}
+          onChange={(event) => setPaste(event.target.value)}
+          placeholder={'QB  Josh Allen  BUF\nRB  Jahmyr Gibbs  DET\nW/R/T  Puka Nacua  LAR\nDEF  Chiefs  KC'}
+        />
+        {pasteStats && <p className="paste-preview">{previewLabel(pasteStats)}</p>}
+        <button className="primary" onClick={importPaste}>Import Yahoo roster</button>
       </div>
       {error && <p className="form-error">{error}</p>}
     </div>

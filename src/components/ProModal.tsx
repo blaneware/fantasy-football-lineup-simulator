@@ -90,7 +90,7 @@ export function ProModal({
       >
         <div className="panel-head">
           <div>
-            <p className="eyebrow">Planned for 2027 · {monetization.pro.priceLabel}</p>
+            <p className="eyebrow">Planned for 2027 · waitlist</p>
             <h2 id="pro-title">Weekly Custom Roster Brief</h2>
             <p>The weekly simulator stays free. Pro is a planned Tuesday brief for your roster.</p>
           </div>

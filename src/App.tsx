@@ -3,6 +3,7 @@ import { ImportModal } from './components/ImportModal'
 import type { ImportResult } from './lib/importLineup'
 import { InjuryBadge } from './components/InjuryBadge'
 import { ModeSwitcher, type SimMode } from './components/ModeSwitcher'
+import { PlayerAvatar } from './components/PlayerAvatar'
 import { PlayerCompare } from './components/PlayerCompare'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
@@ -561,6 +562,7 @@ export default function App() {
                     <>
                       <span className="slot-player">
                         <PosPill pos={proj.player.pos} />
+                        <PlayerAvatar player={proj.player} size="compact" eager />
                         <span>
                           <b>
                             <span className="player-name">{proj.player.name}</span>
@@ -639,6 +641,7 @@ export default function App() {
                   title={injury.status === 'ACT' ? undefined : `${player.name}: ${INJURY_LABELS[injury.status]}${injury.bodyPart ? ` · ${injury.bodyPart}` : ''}`}
                 >
                   <PosPill pos={player.pos} />
+                  <PlayerAvatar player={player} size="compact" />
                   <span className="who">
                     <b>
                       <span className="player-name">{player.name}</span>
@@ -808,8 +811,10 @@ export default function App() {
             return (
               <div key={slot.id} className="slot">
                 <span className={`slot-tag pos-${positionClass(slot.type)}`}>{slot.label}</span>
-                <span className="slot-player">
+                <span className="slot-player h2h-slot-player">
                   {you && <PosPill pos={you.player.pos} />}
+                  {you ? <PlayerAvatar player={you.player} size="compact" /> : null}
+                  {opp ? <PlayerAvatar player={opp.player} size="compact" /> : null}
                   <span>
                     <b>
                       <span className="player-name">{you?.player.name ?? '—'}</span>

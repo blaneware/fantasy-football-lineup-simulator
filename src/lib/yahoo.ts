@@ -1,16 +1,14 @@
+import { probeLeagueApiHost, type LeagueApiHost } from './leagueApiHost'
+
 export interface YahooStatus {
   configured: boolean
+  hostAvailable: boolean
 }
 
 export async function fetchYahooStatus(): Promise<YahooStatus> {
-  try {
-    const response = await fetch('/api/yahoo/status', {
-      headers: { Accept: 'application/json' },
-    })
-    if (!response.ok) return { configured: false }
-    const payload = (await response.json()) as { configured?: unknown }
-    return { configured: payload.configured === true }
-  } catch {
-    return { configured: false }
+  const host: LeagueApiHost = await probeLeagueApiHost()
+  return {
+    configured: host.yahooConfigured,
+    hostAvailable: host.available,
   }
 }

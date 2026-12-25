@@ -64,6 +64,12 @@ export async function fetchSleeperUser(username: string): Promise<SleeperUser> {
   return user
 }
 
+export async function fetchSleeperLeague(leagueId: string): Promise<SleeperLeague> {
+  const league = await getJson<SleeperLeague | null>(`${SLEEPER}/league/${encodeURIComponent(leagueId)}`)
+  if (!league?.league_id) throw new Error('Sleeper could not find that league.')
+  return league
+}
+
 export async function fetchSleeperLeagues(userId: string): Promise<{ season: string; leagues: SleeperLeague[] }> {
   const current = await getJson<SleeperLeague[] | null>(`${SLEEPER}/user/${userId}/leagues/nfl/2026`)
   if (Array.isArray(current) && current.length > 0) {

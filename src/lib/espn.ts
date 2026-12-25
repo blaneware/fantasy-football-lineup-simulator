@@ -188,11 +188,17 @@ async function readLeague(url: string, init?: RequestInit): Promise<{ status: nu
   return { status: response.status, payload }
 }
 
-async function fetchSeason(leagueId: string, season: string, espnS2: string, swid: string): Promise<EspnApiLeague> {
+async function fetchSeason(
+  leagueId: string,
+  season: string,
+  espnS2: string,
+  swid: string,
+  allowProxy: boolean,
+): Promise<EspnApiLeague> {
   const cookies = Boolean(espnS2.trim() && swid.trim())
   let proxyMissing = false
 
-  if (cookies) {
+  if (cookies && allowProxy) {
     try {
       const proxy = await fetch('/api/espn-league', {
         method: 'POST',
@@ -216,6 +222,8 @@ async function fetchSeason(leagueId: string, season: string, espnS2: string, swi
         throw error
       }
     }
+  } else if (cookies && !allowProxy) {
+    proxyMissing = true
   }
 
   let direct: { status: number; payload: EspnApiLeague | null }
@@ -306,8 +314,14 @@ function seasonsToTry(preferred?: string): string[] {
   return [...new Set(seasons)]
 }
 
-export async function fetchEspnLeague(leagueIdRaw: string, espnS2 = '', swid = ''): Promise<EspnLeagueImport> {
+export async function fetchEspnLeague(
+  leagueIdRaw: string,
+  espnS2 = '',
+  swid = '',
+  options: { allowProxy?: boolean } = {},
+): Promise<EspnLeagueImport> {
   const ref = parseEspnLeagueInput(leagueIdRaw)
+  const allowProxy = options.allowProxy === true
   let lastError: EspnImportError | null = null
   let sawPrivate = false
   let sawUnavailable = false
@@ -315,7 +329,7 @@ export async function fetchEspnLeague(leagueIdRaw: string, espnS2 = '', swid = '
 
   for (const season of seasonsToTry(ref.seasonId)) {
     try {
-      const payload = await fetchSeason(ref.leagueId, season, espnS2, swid)
+      const payload = await fetchSeason(ref.leagueId, season, espnS2, swid, allowProxy)
       const teams = (payload.teams ?? []).map(parseTeam)
       if (teams.length === 0) throw new EspnImportError('other', 'ESPN returned that league without teams.')
       return {

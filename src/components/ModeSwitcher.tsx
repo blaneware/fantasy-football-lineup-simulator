@@ -1,4 +1,4 @@
-export type SimMode = 'player' | 'lineup'
+export type SimMode = 'player' | 'lineup' | 'rankings'
 
 export function ModeSwitcher({
   mode,
@@ -27,7 +27,10 @@ export function ModeSwitcher({
         >
           <span className="mode-icon" aria-hidden="true">1v1</span>
           <span className="mode-copy">
-            <strong>Player vs. Player · Start or Sit</strong>
+            <strong>
+              <span className="mode-full">Player vs. Player · Start or Sit</span>
+              <span className="mode-short">Start or Sit</span>
+            </strong>
             <small>Who should I start? Compare 2, 3, or 4 players across 10,000 sims.</small>
           </span>
         </button>
@@ -40,8 +43,27 @@ export function ModeSwitcher({
         >
           <span className="mode-icon" aria-hidden="true">VS</span>
           <span className="mode-copy">
-            <strong>Lineup vs. Lineup</strong>
+            <strong>
+              <span className="mode-full">Lineup vs. Lineup</span>
+              <span className="mode-short">Lineups</span>
+            </strong>
             <small>Import or build your full lineup vs. your opponent (10,000 sims)</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'rankings'}
+          className={`mode-card ${mode === 'rankings' ? 'on' : ''}`}
+          onClick={() => onChange('rankings')}
+        >
+          <span className="mode-icon" aria-hidden="true">RK</span>
+          <span className="mode-copy">
+            <strong>
+              <span className="mode-full">Rankings, Projections & Stats</span>
+              <span className="mode-short">Rankings</span>
+            </strong>
+            <small>Weekly and rest-of-season projections, tiers, and stats.</small>
           </span>
         </button>
       </div>

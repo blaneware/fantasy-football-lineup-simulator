@@ -19,6 +19,7 @@ import { positionClass, positionLabel } from '../lib/positions'
 import { scoringLabel } from '../lib/scoring'
 import { downloadCanvas, drawCompareShareCard, xIntentUrl } from '../lib/shareCard'
 import { compareStatPills } from '../lib/statLine'
+import { teamAccentBorder } from '../lib/teamAccent'
 import type { InjuryRecord, PlayerProjection, ScoringSettings } from '../lib/types'
 import { InjuryBadge } from './InjuryBadge'
 import { MatchupBadge } from './MatchupBadge'
@@ -28,6 +29,15 @@ const EMPTY_SLOTS: Array<string | null> = [null, null]
 
 function filledIds(slots: Array<string | null>): string[] {
   return slots.filter((id): id is string => Boolean(id))
+}
+
+function seededCompare(ids?: string[]): { count: number; slots: Array<string | null> } {
+  const unique = [...new Set(ids ?? [])].filter(Boolean).slice(0, COMPARE_MAX_PLAYERS)
+  if (unique.length === 0) return { count: 2, slots: [...EMPTY_SLOTS] }
+  const count = Math.min(COMPARE_MAX_PLAYERS, Math.max(COMPARE_MIN_PLAYERS, unique.length))
+  const slots: Array<string | null> = unique.slice(0, count)
+  while (slots.length < count) slots.push(null)
+  return { count, slots }
 }
 
 function compareKey(
@@ -65,15 +75,18 @@ export function PlayerCompare({
   projections,
   liveInjuries,
   unavailableIds,
+  initialPlayerIds,
 }: {
   week: number
   scoring: ScoringSettings
   projections: Map<string, PlayerProjection>
   liveInjuries: Record<string, InjuryRecord> | null
   unavailableIds: Set<string>
+  initialPlayerIds?: string[]
 }) {
-  const [count, setCount] = useState(2)
-  const [slots, setSlots] = useState<Array<string | null>>(EMPTY_SLOTS)
+  const seeded = seededCompare(initialPlayerIds)
+  const [count, setCount] = useState(seeded.count)
+  const [slots, setSlots] = useState<Array<string | null>>(seeded.slots)
   const [openSlot, setOpenSlot] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<PlayerCompareSuccess | null>(null)
@@ -376,6 +389,7 @@ export function PlayerCompare({
               <button
                 type="button"
                 className={`compare-pick ${openSlot === index ? 'open' : ''}`}
+                style={proj ? teamAccentBorder(proj.player.team) : undefined}
                 onClick={() => {
                   setOpenSlot(index)
                   setQuery('')
@@ -498,7 +512,11 @@ export function PlayerCompare({
             if (!proj) return null
             const injury = injuryFor(row.playerId, liveInjuries)
             return (
-              <article key={row.playerId} className={`compare-row rank-${row.rank}`}>
+              <article
+                key={row.playerId}
+                className={`compare-row rank-${row.rank}`}
+                style={teamAccentBorder(proj.player.team)}
+              >
                 <span className="compare-rank">#{row.rank}</span>
                 <div className="compare-row-main">
                   <div className="compare-row-head">

@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node scripts/player-compare-check.mjs && node scripts/roster-ocr-check.mjs && node scripts/player-photo-check.mjs && node scripts/rankings-check.mjs && node scripts/pro-waitlist-check.mjs"
+    "test": "node scripts/player-compare-check.mjs && node scripts/roster-ocr-check.mjs && node scripts/player-photo-check.mjs && node scripts/rankings-check.mjs && node scripts/pro-waitlist-check.mjs && node scripts/league-sync-check.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

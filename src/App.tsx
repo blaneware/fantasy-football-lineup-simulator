@@ -36,6 +36,8 @@ import {
   slotTotal,
 } from './lib/lineup'
 import { matchupLabel } from './lib/matchup'
+import { resyncSavedLeague } from './lib/leagueResync'
+import { formatSyncedAt, leagueSyncLabel, loadLeagueSync, type LeagueSyncState } from './lib/leagueSync'
 import { loadState, saveState, shareUrl } from './lib/persist'
 import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
@@ -91,6 +93,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [simSeed, setSimSeed] = useState(2026)
   const [importOpen, setImportOpen] = useState(false)
+  const [leagueSync, setLeagueSync] = useState<LeagueSyncState>(() => loadLeagueSync())
+  const [syncBusy, setSyncBusy] = useState(false)
   const [proOpen, setProOpen] = useState(false)
   const [sponsorOpen, setSponsorOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -317,7 +321,22 @@ export default function App() {
     setBoard('you')
     setMobileTab('lineup')
     const extra = result.unmatched.length > 0 ? ` · ${result.unmatched.length} unmatched` : ''
+    setLeagueSync(loadLeagueSync())
     setToast(`${result.source} imported${extra}`)
+  }
+
+  async function syncSavedLeague() {
+    if (!leagueSync.last || syncBusy) return
+    setSyncBusy(true)
+    try {
+      const result = await resyncSavedLeague(leagueSync.last)
+      applyImport(result)
+    } catch (err) {
+      setLeagueSync(loadLeagueSync())
+      setToast(err instanceof Error ? err.message : 'Could not sync that league again.')
+    } finally {
+      setSyncBusy(false)
+    }
   }
 
   function chooseMode(mode: SimMode) {
@@ -472,7 +491,20 @@ export default function App() {
         <div className="import-bar-copy">
           <p className="eyebrow">Week {state.week} · No manual rebuild required</p>
           <h2>Import / Sync Your Roster — ESPN, Sleeper & Yahoo</h2>
-          <p className="lede">Bring your real league roster in seconds. First-time visitors can skip building a team from scratch.</p>
+          <p className="lede">
+            Sleeper username or a public ESPN League ID gets you in fast. Private ESPN and Yahoo leagues paste or screenshot.
+          </p>
+          {leagueSync.last && (
+            <div className="import-sync-row">
+              <p className="hint">
+                Last synced {leagueSyncLabel(leagueSync.last)} · {formatSyncedAt(leagueSync.last.syncedAt)}
+                {leagueSync.last.lastError ? ` · ${leagueSync.last.lastError}` : ''}
+              </p>
+              <button className="ghost" type="button" disabled={syncBusy} onClick={() => void syncSavedLeague()}>
+                {syncBusy ? 'Syncing…' : 'Sync again'}
+              </button>
+            </div>
+          )}
           <div className="platform-badges" aria-label="Supported platforms">
             <span className="platform-badge espn">ESPN</span>
             <span className="platform-badge sleeper">Sleeper</span>
@@ -991,7 +1023,7 @@ export default function App() {
 
       <footer>
         2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.
-        League import uses Sleeper’s public API, ESPN’s fantasy reads API, and Yahoo roster paste.
+        League import uses Sleeper’s public API and public ESPN League IDs. Private ESPN and Yahoo leagues use roster paste or a screenshot.
         Slot counts, scoring, week, and both lineups persist in the URL and local storage. Core simulator is free.
         {isLiveOffer(monetization.tipJar) && (
           <>

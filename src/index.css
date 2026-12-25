@@ -1023,6 +1023,30 @@ textarea { min-height: 140px; resize: vertical; }
 .import-modal { width: min(640px, 100%); }
 .import-modal .panel-head p { white-space: normal; }
 .import-body, .paste-block, .oauth-box { display: grid; gap: 10px; margin-top: 12px; }
+.import-sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.import-sync-row .hint { flex: 1 1 180px; }
+.import-sync-row .ghost { min-height: 40px; }
+.sync-again-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-2);
+}
+.sync-again-card .form-error { grid-column: 1 / -1; }
+.sync-again-label { font-weight: 700; letter-spacing: -0.02em; }
+.fallback-box { display: grid; gap: 6px; }
+.fallback-box h3 { font-size: 16px; letter-spacing: -0.02em; }
 .platform-tabs { margin-top: 4px; }
 .platform-tabs button { flex: 1 1 0; }
 .choice-list { display: grid; gap: 8px; }
@@ -1522,6 +1546,9 @@ footer {
     padding: 12px;
   }
   .import-bar .import-btn-lg { width: 100%; }
+  .import-sync-row .ghost { width: 100%; }
+  .sync-again-card { grid-template-columns: 1fr; }
+  .sync-again-card .primary { width: 100%; }
   .import-bar h2 { font-size: 20px; }
   .mode-switch { padding: 8px; }
   .mode-switch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }

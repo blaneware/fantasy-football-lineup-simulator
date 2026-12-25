@@ -195,10 +195,36 @@ try {
   assert(share.twitterWeightedLength(post) <= 280, `Share text is ${share.twitterWeightedLength(post)} weighted chars`)
   assert(share.twitterWeightedLength('🤘') === 2, 'Emoji should count as 2 weighted characters')
 
-  assert(kelce, 'Travis Kelce should be in the pool')
-  const kelcePills = statLine.compareStatPills(week16.get(kelce.id))
-  assert(!kelcePills.some((pill) => pill.includes('rush yds')), `Kelce should hide 0 rush yds, got ${kelcePills.join(', ')}`)
-  assert(kelcePills.some((pill) => pill.includes('rec')), `Kelce should still show receiving stats, got ${kelcePills.join(', ')}`)
+  const chasePlayer = players.PLAYERS.find((player) => player.name === "Ja'Marr Chase")
+  const gibbsPlayer = players.PLAYERS.find((player) => player.name === 'Jahmyr Gibbs')
+  const dstPlayer = players.PLAYERS.find((player) => player.pos === 'DST')
+  const kicker = players.PLAYERS.find((player) => player.pos === 'K')
+  assert(kelce && chasePlayer && gibbsPlayer && dstPlayer && kicker, 'Expected QB/RB/WR/TE/DST/K fixtures')
+
+  function assertPills(player, required, forbidden, label) {
+    const pills = statLine.compareStatPills(week16.get(player.id))
+    const text = pills.join(' | ')
+    assert(pills.every((pill) => pill && !pill.includes('NaN') && !pill.includes('undefined')), `${label} pills contain invalid values: ${text}`)
+    for (const token of required) {
+      assert(pills.some((pill) => pill.includes(token)), `${label} missing ${token}: ${text}`)
+    }
+    for (const token of forbidden) {
+      assert(!pills.some((pill) => pill.includes(token)), `${label} should hide ${token}: ${text}`)
+    }
+    return pills
+  }
+
+  assertPills(allen, ['pass yds', 'pass TD', 'INT', 'rush yds'], [], 'Josh Allen QB')
+  assert(week16.get(allen.id).stats.rushTD >= 0.1, 'Josh Allen should have modeled rush TD')
+  assertPills(allen, ['rush TD'], [], 'Josh Allen QB rush TD')
+  assertPills(gibbsPlayer, ['rush yds', 'rec', 'rec yds', 'TD'], [], 'Jahmyr Gibbs RB')
+  const chasePills = assertPills(chasePlayer, ['rec', 'rec yds', 'TD'], ['rush yds'], "Ja'Marr Chase WR")
+  const kelcePills = assertPills(kelce, ['rec', 'rec yds', 'TD'], ['rush yds'], 'Travis Kelce TE')
+  assert(!chasePills.some((pill) => pill.endsWith(' yds') && !pill.includes('rec yds')), `Chase should label receiving yards as rec yds: ${chasePills.join(', ')}`)
+  assert(!kelcePills.some((pill) => pill.endsWith(' yds') && !pill.includes('rec yds')), `Kelce should label receiving yards as rec yds: ${kelcePills.join(', ')}`)
+  const dstPills = assertPills(dstPlayer, ['sacks', 'INT', 'FR', 'PA'], ['YDS AGN', 'SAFETY', 'FF', 'NaN'], `${dstPlayer.name} D/ST`)
+  const kPills = assertPills(kicker, ['FG', 'XP'], ['NaN'], `${kicker.name} K`)
+  assert(dstPills.length > 0 && kPills.length > 0, 'D/ST and K should render real projected pills')
 
   console.log(`player compare checks passed in ${elapsed.toFixed(1)}ms for 4-player / 10,000 sims`)
 } finally {

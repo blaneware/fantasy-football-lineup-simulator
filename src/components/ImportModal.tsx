@@ -346,7 +346,7 @@ function EspnTab({
           </p>
           <p>
             espn_s2 and SWID cookies only work if this site is running with the import proxy.
-            They do not work on the public GitHub Pages site by themselves.
+            They do not work on this public website by themselves.
           </p>
           <div className="cookie-grid">
             <label className="field">
@@ -367,6 +367,7 @@ function EspnTab({
       <button className="primary" disabled={busy} onClick={() => void lookup()}>
         {busy ? 'Loading ESPN…' : 'Load ESPN league'}
       </button>
+      {error && <p className="form-error">{error}</p>}
       {league && (
         <div className="choice-list">
           <p className="hint">{league.name} · {league.season} · pick your team</p>
@@ -392,9 +393,9 @@ function EspnTab({
         <textarea value={paste} onChange={(event) => setPaste(event.target.value)} placeholder={'QB Josh Allen\nRB Jahmyr Gibbs\nWR Puka Nacua'} />
         {pasteStats && <p className="paste-preview">{previewLabel(pasteStats)}</p>}
         <button className="primary" onClick={importPaste}>Import pasted ESPN roster</button>
+        {error && <p className="form-error">{error}</p>}
       </div>
       <ScreenshotShortcut onScreenshot={onScreenshot} />
-      {error && <p className="form-error">{error}</p>}
     </div>
   )
 }

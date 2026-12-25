@@ -96,6 +96,9 @@ export function emptyStats(): StatLine {
     dstInt: 0,
     dstFR: 0,
     dstTD: 0,
+    forcedFumbles: 0,
+    safeties: 0,
+    yardsAllowed: 0,
     ptsAllowed: 0,
     dstPts: 0,
   }

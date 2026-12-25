@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ImportModal } from './components/ImportModal'
 import type { ImportResult } from './lib/importLineup'
 import { InjuryBadge } from './components/InjuryBadge'
+import { ModeSwitcher, type SimMode } from './components/ModeSwitcher'
+import { PlayerCompare } from './components/PlayerCompare'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
 import { SupportPopup } from './components/SupportPopup'
@@ -31,6 +33,7 @@ import {
   slotInstances,
   slotTotal,
 } from './lib/lineup'
+import { matchupLabel } from './lib/matchup'
 import { loadState, saveState, shareUrl } from './lib/persist'
 import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
@@ -67,13 +70,6 @@ function cloneState(state: AppState): AppState {
   }
 }
 
-function matchupText(proj: PlayerProjection): string {
-  if (proj.bye) return 'BYE'
-  const side = proj.home ? 'vs' : '@'
-  const pos = proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos
-  return `${side} ${proj.opponent} · #${proj.oppRank} vs ${pos}`
-}
-
 function PosPill({ pos }: { pos: string }) {
   return <span className={`pos-pill pos-${positionClass(pos)}`}>{positionLabel(pos)}</span>
 }
@@ -99,6 +95,7 @@ export default function App() {
   const [email, setEmail] = useState('')
   const [emailSaved, setEmailSaved] = useState(() => Boolean(loadEmailSignup()))
   const [liveInjuries, setLiveInjuries] = useState<Record<string, InjuryRecord> | null>(null)
+  const [simMode, setSimMode] = useState<SimMode>('lineup')
   const weekStripRef = useRef<HTMLDivElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -125,6 +122,10 @@ export default function App() {
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(() => {
+    document.title = `Week ${state.week} Start or Sit — Who Should I Start? | Fantasy Football Lineup Simulator`
+  }, [state.week])
 
   useEffect(() => {
     let cancelled = false
@@ -306,10 +307,20 @@ export default function App() {
       return current
     })
     setImportOpen(false)
+    setSimMode('lineup')
     setBoard('you')
     setMobileTab('lineup')
     const extra = result.unmatched.length > 0 ? ` · ${result.unmatched.length} unmatched` : ''
     setToast(`${result.source} imported${extra}`)
+  }
+
+  function chooseMode(mode: SimMode) {
+    setSimMode(mode)
+    if (mode === 'lineup') setMobileTab('lineup')
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(mode === 'player' ? 'player-compare' : 'lineup-workflow')
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }
 
   async function onEmailSubmit(event: FormEvent) {
@@ -341,7 +352,7 @@ export default function App() {
               <span>Fantasy Football</span>
               <span>Lineup Simulator</span>
             </strong>
-            <em>2026 weekly projector</em>
+            <em>2026 · Week {state.week}</em>
           </div>
         </div>
         <div className="week-strip" role="tablist" aria-label="NFL week" ref={weekStripRef}>
@@ -380,7 +391,7 @@ export default function App() {
           <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
             Custom scoring
           </button>
-          <button className="import-btn" onClick={() => setImportOpen(true)}>Import / Sync</button>
+          <button className="import-btn" onClick={() => { setSimMode('lineup'); setImportOpen(true) }}>Import / Sync</button>
           <button className="primary" onClick={() => setProOpen(true)}>Go Pro</button>
         </div>
       </header>
@@ -392,9 +403,23 @@ export default function App() {
         />
       )}
 
-      <section className="import-bar" aria-label="Import or sync your roster">
+      <ModeSwitcher mode={simMode} onChange={chooseMode} />
+
+      {simMode === 'player' ? (
+        <div id="player-compare">
+          <PlayerCompare
+            week={state.week}
+            scoring={state.scoring}
+            projections={projections}
+            liveInjuries={liveInjuries}
+            unavailableIds={unavailableIds}
+          />
+        </div>
+      ) : (
+      <>
+      <section className="import-bar" id="lineup-workflow" aria-label="Import or sync your roster">
         <div className="import-bar-copy">
-          <p className="eyebrow">No manual rebuild required</p>
+          <p className="eyebrow">Week {state.week} · No manual rebuild required</p>
           <h2>Import / Sync Your Roster — ESPN, Sleeper & Yahoo</h2>
           <p className="lede">Bring your real league roster in seconds. First-time visitors can skip building a team from scratch.</p>
           <div className="platform-badges" aria-label="Supported platforms">
@@ -413,7 +438,8 @@ export default function App() {
           <p className="eyebrow">Week {state.week} · {scoringLabel(state.scoring)}</p>
           <h1>Build any lineup. See the week before it happens.</h1>
           <p className="lede">
-            {PLAYER_COUNT} real 2026 players, current injury tags, official byes, and defense-vs-position ranks.
+            Who should I start? Use start or sit compares or a full lineup simulation.
+            {' '}{PLAYER_COUNT} real 2026 players, current injury tags, official byes, and defense-vs-position ranks.
             {byeTeams.length > 0 ? ` On bye: ${byeTeams.join(', ')}.` : ' Every team plays this week.'}
             {' '}No login required.
           </p>
@@ -436,11 +462,15 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="hero-metrics">
-            <Metric label="Projected" value={pts(summary.projected)} accent />
-            <Metric label="Floor 15%" value={pts(summary.floor)} />
-            <Metric label="Median" value={pts(summary.median)} />
-            <Metric label="Ceiling 85%" value={pts(summary.ceiling)} />
+          <div className="winprob-empty">
+            <p className="eyebrow">Win Probability</p>
+            <h2>See your win probability here with each update you make in the simulator.</h2>
+            <div className="hero-metrics subdued">
+              <Metric label="Projected" value={pts(summary.projected)} accent />
+              <Metric label="Floor 15%" value={pts(summary.floor)} />
+              <Metric label="Median" value={pts(summary.median)} />
+              <Metric label="Ceiling 85%" value={pts(summary.ceiling)} />
+            </div>
           </div>
         )}
       </section>
@@ -472,7 +502,7 @@ export default function App() {
           <div className="panel-head">
             <div>
               <h2>{board === 'you' ? 'Your lineup' : 'Opponent lineup'}</h2>
-              <p>{rosterSummary(state.slots)}</p>
+              <p>Week {state.week} · {rosterSummary(state.slots)}</p>
             </div>
             <div className="seg compact">
               <button className={board === 'you' ? 'on' : ''} onClick={() => setBoard('you')}>You</button>
@@ -543,7 +573,7 @@ export default function App() {
                         {proj.bye ? (
                           <em className="badge tough">BYE · swap</em>
                         ) : (
-                          <em className={`badge ${proj.grade?.toLowerCase()}`}>{proj.grade} · {matchupText(proj)}</em>
+                          <em className={`badge ${proj.grade?.toLowerCase()}`}>{proj.grade} · {matchupLabel(proj)}</em>
                         )}
                         <strong>{pts(proj.points)}</strong>
                       </span>
@@ -569,7 +599,7 @@ export default function App() {
           <div className="panel-head">
             <div>
               <h2>Player pool</h2>
-              <p>{filteredPlayers.length} shown · {SKILL_COUNT} skill players</p>
+              <p>Week {state.week} · {filteredPlayers.length} shown · {SKILL_COUNT} skill players</p>
             </div>
             <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
               <option value="proj">Projected pts</option>
@@ -619,7 +649,7 @@ export default function App() {
                     </small>
                   </span>
                   <span className="match">
-                    {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupText(proj)}</em>}
+                    {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupLabel(proj)}</em>}
                   </span>
                   <span className="nums">
                     <strong>{pts(proj.points)}</strong>
@@ -636,7 +666,7 @@ export default function App() {
       <section className={`panel outlook ${mobileTab === 'outlook' || mobileTab === 'lineup' ? 'show-desktop' : ''} ${mobileTab === 'outlook' ? 'show' : ''}`}>
         <div className="panel-head">
           <div>
-            <h2>Weekly outlook</h2>
+            <h2>Week {state.week} outlook</h2>
             <p>{summary.filled}/{summary.slots} slots filled</p>
           </div>
         </div>
@@ -688,7 +718,7 @@ export default function App() {
         <div className="panel-head">
           <div>
             <h2>Head-to-head simulator</h2>
-            <p>10,000 client-side trials · same week, same roster slots</p>
+            <p>10,000 client-side trials · Week {state.week} · same roster slots</p>
           </div>
           <button
             className="primary"
@@ -901,6 +931,8 @@ export default function App() {
           </div>
         )}
       </section>
+      </>
+      )}
 
       <footer>
         2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.
@@ -952,6 +984,7 @@ export default function App() {
               </div>
               <button className="ghost" onClick={() => setShareOpen(false)}>Close</button>
             </div>
+            <div className="share-modal-body">
             <canvas ref={shareCanvasRef} className="share-preview" />
             <div className="quick-row">
               <button
@@ -974,6 +1007,7 @@ export default function App() {
               <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
             </div>
             <p className="share-copy">{sharePostText(shareInput())}</p>
+            </div>
           </div>
         </div>
       )}

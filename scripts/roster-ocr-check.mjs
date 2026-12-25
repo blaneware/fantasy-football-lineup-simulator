@@ -127,6 +127,7 @@ async function uploadAndRead(page, files) {
 }
 
 const fixtureScores = []
+let exitCode = 0
 try {
   const worker = await createWorker('eng')
   try {
@@ -232,8 +233,24 @@ try {
   writeFileSync(join(artifacts, 'ocr_fixture_scores.json'), JSON.stringify(fixtureScores, null, 2))
   console.log('\nFixture scores:', fixtureScores)
   console.log('OCR suite passed')
+} catch (error) {
+  exitCode = 1
+  console.error(error)
 } finally {
-  await browser.close()
-  preview.kill()
-  await server.close()
+  await Promise.race([
+    browser.close().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ])
+  if (preview.pid) {
+    try {
+      process.kill(preview.pid, 'SIGKILL')
+    } catch {
+      preview.kill()
+    }
+  }
+  await Promise.race([
+    server.close().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ])
 }
+process.exit(exitCode)

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PLAYERS } from '../data/players'
 import { teamLabel } from '../data/teams'
 import { compareShareText, compareShareUrl, emailShareUrl, facebookShareUrl, smsShareUrl } from '../lib/compareShare'
@@ -19,6 +19,7 @@ import { positionClass, positionLabel } from '../lib/positions'
 import { scoringLabel } from '../lib/scoring'
 import { downloadCanvas, drawCompareShareCard, xIntentUrl } from '../lib/shareCard'
 import { compareStatPills } from '../lib/statLine'
+import { teamAccent } from '../lib/teamAccent'
 import type { InjuryRecord, PlayerProjection, ScoringSettings } from '../lib/types'
 import { InjuryBadge } from './InjuryBadge'
 import { MatchupBadge } from './MatchupBadge'
@@ -65,12 +66,14 @@ export function PlayerCompare({
   projections,
   liveInjuries,
   unavailableIds,
+  presetIds = null,
 }: {
   week: number
   scoring: ScoringSettings
   projections: Map<string, PlayerProjection>
   liveInjuries: Record<string, InjuryRecord> | null
   unavailableIds: Set<string>
+  presetIds?: string[] | null
 }) {
   const [count, setCount] = useState(2)
   const [slots, setSlots] = useState<Array<string | null>>(EMPTY_SLOTS)
@@ -89,6 +92,7 @@ export function PlayerCompare({
   const sharePreviewRef = useRef<HTMLImageElement>(null)
   const shareBodyRef = useRef<HTMLDivElement>(null)
   const drawShareRef = useRef<() => void | Promise<void>>(() => {})
+  const appliedPresetRef = useRef<string>('')
 
   const selected = filledIds(slots)
   const scoringName = scoringLabel(scoring)
@@ -337,6 +341,26 @@ export function PlayerCompare({
     }
   }
 
+  useEffect(() => {
+    if (!presetIds || presetIds.length === 0) return
+    const key = presetIds.join(',')
+    if (appliedPresetRef.current === key) return
+    appliedPresetRef.current = key
+    const ids = presetIds.slice(0, COMPARE_MAX_PLAYERS)
+    const nextCount = Math.min(COMPARE_MAX_PLAYERS, Math.max(COMPARE_MIN_PLAYERS, ids.length))
+    const nextSlots: Array<string | null> = ids.slice(0, nextCount)
+    while (nextSlots.length < nextCount) nextSlots.push(null)
+    setCount(nextCount)
+    setSlots(nextSlots)
+    setOpenSlot(null)
+    setQuery('')
+    setResult(null)
+    setResultKey(null)
+    setError(null)
+    setElapsedMs(null)
+    setShareOpen(false)
+  }, [presetIds])
+
   const canRun = slots.every(Boolean) && selected.length >= COMPARE_MIN_PLAYERS
 
   return (
@@ -375,7 +399,8 @@ export function PlayerCompare({
             <div key={`slot-${index}`} className="compare-slot">
               <button
                 type="button"
-                className={`compare-pick ${openSlot === index ? 'open' : ''}`}
+                className={`compare-pick team-accent ${openSlot === index ? 'open' : ''}`}
+                style={proj ? ({ ['--team-accent']: teamAccent(proj.player.team) } as CSSProperties) : undefined}
                 onClick={() => {
                   setOpenSlot(index)
                   setQuery('')
@@ -498,7 +523,11 @@ export function PlayerCompare({
             if (!proj) return null
             const injury = injuryFor(row.playerId, liveInjuries)
             return (
-              <article key={row.playerId} className={`compare-row rank-${row.rank}`}>
+              <article
+                key={row.playerId}
+                className={`compare-row team-accent rank-${row.rank}`}
+                style={{ ['--team-accent']: teamAccent(proj.player.team) } as CSSProperties}
+              >
                 <span className="compare-rank">#{row.rank}</span>
                 <div className="compare-row-main">
                   <div className="compare-row-head">

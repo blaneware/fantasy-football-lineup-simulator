@@ -9,6 +9,7 @@ import {
 } from '../lib/supportPopup'
 
 const FOCUSABLE = 'a[href], button:not([disabled])'
+const BLANE_AVATAR_SRC = `${import.meta.env.BASE_URL}blane-avatar.jpg`
 
 function initialEligibility(): boolean {
   if (isSupportPopupReset()) resetSupportPopupDismissal()
@@ -23,6 +24,7 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
   const [eligible] = useState(initialEligibility)
   const [ready, setReady] = useState(false)
   const [open, setOpen] = useState(false)
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const copy = monetization.supportPopup
   const tipLive = isLiveOffer({ enabled: monetization.tipJar.enabled, url: copy.tipUrl })
 
@@ -119,9 +121,29 @@ export function SupportPopup({ blocked }: { blocked: boolean }) {
         >
           ×
         </button>
+        <div className="support-welcome">
+          {avatarFailed ? (
+            <span className="support-avatar support-avatar-fallback" aria-hidden="true">BW</span>
+          ) : (
+            <img
+              className="support-avatar"
+              src={BLANE_AVATAR_SRC}
+              alt="Blane"
+              width={72}
+              height={72}
+              onError={() => setAvatarFailed(true)}
+            />
+          )}
+          <p className="support-handle">@theblaneware</p>
+          <h2 id={titleId}>Thanks for visiting!</h2>
+          <p id={bodyId} className="lede support-thanks">
+            Hey — thanks for stopping by! I built this free 10K-sim tool to make start/sit calls faster and clearer.
+            Trust your gut and good luck 🤘 — Blane (@theblaneware)
+          </p>
+        </div>
         <p className="eyebrow">{copy.eyebrow}</p>
-        <h2 id={titleId}>{copy.title}</h2>
-        <p id={bodyId} className="lede">{copy.body}</p>
+        <h3 className="support-offer-title">{copy.title}</h3>
+        <p className="lede">{copy.body}</p>
         <p className="support-pay-label">{copy.paymentLabel}</p>
         <div className="support-pay-row" aria-label="Accepted payment methods">
           {copy.paymentMethods.map((method) => (

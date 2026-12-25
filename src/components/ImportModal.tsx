@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fillImportedLineup } from '../lib/importLineup'
+import { fillImportedLineup, type ImportResult } from '../lib/importLineup'
+import { imageFromClipboard } from '../lib/clipboardImage'
+import { ScreenshotImport } from './ScreenshotImport'
 import {
   fetchSleeperLeagues,
   fetchSleeperRosters,
@@ -19,17 +21,11 @@ import {
 } from '../lib/espn'
 import { parseRosterPaste } from '../lib/rosterPaste'
 import { fetchYahooStatus } from '../lib/yahoo'
-import type { LineupMap, ScoringSettings, SlotCounts } from '../lib/types'
+import type { ScoringSettings, SlotCounts } from '../lib/types'
 
-export interface ImportResult {
-  source: string
-  slots: SlotCounts
-  scoring: ScoringSettings
-  lineup: LineupMap
-  unmatched: string[]
-}
+export type { ImportResult }
 
-type Platform = 'sleeper' | 'espn' | 'yahoo'
+type Platform = 'sleeper' | 'espn' | 'yahoo' | 'screenshot'
 
 function pastePreview(raw: string): { matched: number; unmatched: number } | null {
   if (!raw.trim()) return null
@@ -76,13 +72,25 @@ export function ImportModal({
   onImport: (result: ImportResult) => void
 }) {
   const [platform, setPlatform] = useState<Platform>('sleeper')
+  const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }
+    const onPaste = (event: ClipboardEvent) => {
+      const file = imageFromClipboard(event.clipboardData)
+      if (!file) return
+      event.preventDefault()
+      setScreenshotFile(file)
+      setPlatform('screenshot')
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('paste', onPaste)
+    }
   }, [onClose])
 
   return (
@@ -97,7 +105,7 @@ export function ImportModal({
         <div className="panel-head">
           <div>
             <h2 id="import-title">Import League / Roster</h2>
-            <p>Sleeper live import, or paste an ESPN / Yahoo roster. No simulator login.</p>
+            <p>Sleeper live import, paste a roster, or upload a screenshot. No simulator login.</p>
           </div>
           <button className="ghost" onClick={onClose}>Close</button>
         </div>
@@ -106,6 +114,7 @@ export function ImportModal({
             ['sleeper', 'Sleeper'],
             ['espn', 'ESPN'],
             ['yahoo', 'Yahoo'],
+            ['screenshot', 'Screenshot'],
           ] as const).map(([id, label]) => (
             <button key={id} className={platform === id ? 'on' : ''} onClick={() => setPlatform(id)}>
               {label}
@@ -113,8 +122,15 @@ export function ImportModal({
           ))}
         </div>
         {platform === 'sleeper' && <SleeperTab onImport={onImport} />}
-        {platform === 'espn' && <EspnTab slots={slots} scoring={scoring} onImport={onImport} />}
-        {platform === 'yahoo' && <YahooTab slots={slots} scoring={scoring} onImport={onImport} />}
+        {platform === 'espn' && (
+          <EspnTab slots={slots} scoring={scoring} onImport={onImport} onScreenshot={() => setPlatform('screenshot')} />
+        )}
+        {platform === 'yahoo' && (
+          <YahooTab slots={slots} scoring={scoring} onImport={onImport} onScreenshot={() => setPlatform('screenshot')} />
+        )}
+        {platform === 'screenshot' && (
+          <ScreenshotImport slots={slots} scoring={scoring} onImport={onImport} incomingFile={screenshotFile} />
+        )}
       </div>
     </div>
   )
@@ -209,14 +225,24 @@ function SleeperTab({
   )
 }
 
+function ScreenshotShortcut({ onScreenshot }: { onScreenshot: () => void }) {
+  return (
+    <button className="ghost screenshot-shortcut" type="button" onClick={onScreenshot}>
+      Upload screenshot of your roster for quick import
+    </button>
+  )
+}
+
 function EspnTab({
   slots,
   scoring,
   onImport,
+  onScreenshot,
 }: {
   slots: SlotCounts
   scoring: ScoringSettings
   onImport: (result: ImportResult) => void
+  onScreenshot: () => void
 }) {
   const [leagueInput, setLeagueInput] = useState('')
   const [espnS2, setEspnS2] = useState('')
@@ -367,6 +393,7 @@ function EspnTab({
         {pasteStats && <p className="paste-preview">{previewLabel(pasteStats)}</p>}
         <button className="primary" onClick={importPaste}>Import pasted ESPN roster</button>
       </div>
+      <ScreenshotShortcut onScreenshot={onScreenshot} />
       {error && <p className="form-error">{error}</p>}
     </div>
   )
@@ -376,10 +403,12 @@ function YahooTab({
   slots,
   scoring,
   onImport,
+  onScreenshot,
 }: {
   slots: SlotCounts
   scoring: ScoringSettings
   onImport: (result: ImportResult) => void
+  onScreenshot: () => void
 }) {
   const [paste, setPaste] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -434,6 +463,7 @@ function YahooTab({
         {pasteStats && <p className="paste-preview">{previewLabel(pasteStats)}</p>}
         <button className="primary" onClick={importPaste}>Import Yahoo roster</button>
       </div>
+      <ScreenshotShortcut onScreenshot={onScreenshot} />
       {error && <p className="form-error">{error}</p>}
     </div>
   )

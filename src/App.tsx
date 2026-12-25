@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ImportModal, type ImportResult } from './components/ImportModal'
+import { ImportModal } from './components/ImportModal'
+import type { ImportResult } from './lib/importLineup'
 import { InjuryBadge } from './components/InjuryBadge'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'

@@ -1,6 +1,6 @@
 # Fantasy Football Lineup Simulator
 
-A 2026 fantasy football lineup simulator and weekly scoring projector. Pick any week, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation. Use the top **Player vs. Player** / **Lineup vs. Lineup** switcher to compare 2–4 players or simulate full lineups.
+A 2026 fantasy football lineup simulator and weekly scoring projector. Pick any week, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation. Use the top **Player vs. Player · Start or Sit**, **Lineup vs. Lineup**, and **Rankings, Projections & Stats** switcher to compare 2–4 players, simulate full lineups, or scan weekly and rest-of-season ranks.
 
 ## Run
 

@@ -5,6 +5,7 @@ import { InjuryBadge } from './components/InjuryBadge'
 import { ModeSwitcher, type SimMode } from './components/ModeSwitcher'
 import { PlayerAvatar } from './components/PlayerAvatar'
 import { PlayerCompare } from './components/PlayerCompare'
+import { RankingsBoard } from './components/RankingsBoard'
 import { ProModal } from './components/ProModal'
 import { SponsorModal } from './components/SponsorModal'
 import { SupportPopup } from './components/SupportPopup'
@@ -97,6 +98,9 @@ export default function App() {
   const [emailSaved, setEmailSaved] = useState(() => Boolean(loadEmailSignup()))
   const [liveInjuries, setLiveInjuries] = useState<Record<string, InjuryRecord> | null>(null)
   const [simMode, setSimMode] = useState<SimMode>('lineup')
+  const [compareIds, setCompareIds] = useState<string[]>([])
+  const [compareSeed, setCompareSeed] = useState(0)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const weekStripRef = useRef<HTMLDivElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -319,9 +323,26 @@ export default function App() {
     setSimMode(mode)
     if (mode === 'lineup') setMobileTab('lineup')
     window.requestAnimationFrame(() => {
-      const target = document.getElementById(mode === 'player' ? 'player-compare' : 'lineup-workflow')
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const targetId = mode === 'player' ? 'player-compare' : mode === 'rankings' ? 'rankings-board' : 'lineup-workflow'
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
+  }
+
+  function toggleComparePlayer(playerId: string) {
+    setCompareIds((current) => {
+      if (current.includes(playerId)) return current.filter((id) => id !== playerId)
+      if (current.length >= 4) {
+        setToast('Compare holds up to 4 players')
+        return current
+      }
+      return [...current, playerId]
+    })
+  }
+
+  function openCompareFromRankings() {
+    if (compareIds.length === 0) return
+    setCompareSeed((value) => value + 1)
+    chooseMode('player')
   }
 
   async function onEmailSubmit(event: FormEvent) {
@@ -355,6 +376,7 @@ export default function App() {
             </strong>
             <em>2026 · Week {state.week}</em>
           </div>
+          <button className="pro-ghost mobile-pro" type="button" onClick={() => setProOpen(true)}>Go Pro</button>
         </div>
         <div className="week-strip" role="tablist" aria-label="NFL week" ref={weekStripRef}>
           {Array.from({ length: 18 }, (_, index) => index + 1).map((week) => (
@@ -389,11 +411,29 @@ export default function App() {
           >
             TE+
           </button>
-          <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
+          <button className="ghost desktop-tools" onClick={() => setScoringOpen((open) => !open)}>
             Custom scoring
           </button>
-          <button className="import-btn" onClick={() => { setSimMode('lineup'); setImportOpen(true) }}>Import / Sync</button>
-          <button className="primary" onClick={() => setProOpen(true)}>Go Pro</button>
+          <button className="import-btn desktop-tools" onClick={() => { setSimMode('lineup'); setImportOpen(true) }}>Import / Sync</button>
+          <button className="pro-ghost desktop-pro" type="button" onClick={() => setProOpen(true)}>Go Pro</button>
+        </div>
+        <div className="mobile-tools">
+          <button
+            className={`ghost scoring-import-toggle ${toolsOpen ? 'on-toggle' : ''}`}
+            type="button"
+            aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen((open) => !open)}
+          >
+            Scoring & Import
+          </button>
+          {toolsOpen ? (
+            <div className="mobile-tools-panel">
+              <button className="ghost" onClick={() => setScoringOpen((open) => !open)}>
+                Custom scoring
+              </button>
+              <button className="import-btn" onClick={() => { setSimMode('lineup'); setImportOpen(true) }}>Import / Sync</button>
+            </div>
+          ) : null}
         </div>
       </header>
 
@@ -409,13 +449,24 @@ export default function App() {
       {simMode === 'player' ? (
         <div id="player-compare">
           <PlayerCompare
+            key={`compare-${compareSeed}`}
             week={state.week}
             scoring={state.scoring}
             projections={projections}
             liveInjuries={liveInjuries}
             unavailableIds={unavailableIds}
+            initialPlayerIds={compareSeed > 0 ? compareIds : undefined}
           />
         </div>
+      ) : simMode === 'rankings' ? (
+        <RankingsBoard
+          week={state.week}
+          scoring={state.scoring}
+          liveInjuries={liveInjuries}
+          compareIds={compareIds}
+          onToggleCompare={toggleComparePlayer}
+          onOpenCompare={openCompareFromRankings}
+        />
       ) : (
       <>
       <section className="import-bar" id="lineup-workflow" aria-label="Import or sync your roster">

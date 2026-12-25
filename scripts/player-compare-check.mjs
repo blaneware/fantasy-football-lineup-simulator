@@ -172,6 +172,35 @@ try {
   assert(compare.sortCompareRows(sortRows, 'ceiling').map((row) => row.playerId).join(',') === 'c,a,b', 'Chase Upside should rank c first')
   assert(compare.sortCompareRows(sortRows, 'floor')[0].rank === 1, 'Sorted rows should be re-ranked from #1')
 
+  const fakeProjections = new Map([
+    ['a', { player: { id: 'a' }, bye: false, points: 18.44 }],
+    ['b', { player: { id: 'b' }, bye: false, points: 16.2 }],
+    ['c', { player: { id: 'c' }, bye: false, points: 18.36 }],
+    ['d', { player: { id: 'd' }, bye: true, points: 0 }],
+  ])
+  assert(compare.highestProjectedIds(['a'], fakeProjections).length === 0, 'A single selected player should not get a projection highlight')
+  assert(compare.highestProjectedIds(['a', null], fakeProjections).length === 0, 'Fewer than 2 filled slots should not highlight a winner')
+  assert(compare.highestProjectedIds(['a', 'b'], fakeProjections).join(',') === 'a', 'Highest displayed projection should win a 2-player compare')
+  assert(compare.highestProjectedIds(['a', 'c', 'b'], fakeProjections).sort().join(',') === 'a,c', 'Displayed 18.4 ties should highlight every leader')
+  assert(compare.highestProjectedIds(['d', 'b'], fakeProjections).join(',') === 'b', 'Bye players should not beat an active projection')
+  assert(compare.topProjectionBadgeLabel(false) === 'Top Projection', 'Unique leader badge should stay projection-based')
+  assert(compare.topProjectionBadgeLabel(true) === 'Tied · Highest Proj.', 'Tied leaders should use a neutral projection badge')
+  assert(compare.displayedComparePoints(18.44) === 18.4, 'Displayed projection rounding should match card copy')
+  assert(
+    compare.simLeaderOutsideProjectionLead(['b'], [
+      { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.6 },
+      { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 11, ceiling: 26, firstPlaceRate: 0.4 },
+    ]),
+    'Sim leader outside the projection lead should be detected',
+  )
+  assert(
+    !compare.simLeaderOutsideProjectionLead(['a'], [
+      { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.6 },
+      { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 11, ceiling: 26, firstPlaceRate: 0.4 },
+    ]),
+    'Matching sim and projection leaders should not flag a mismatch',
+  )
+
   const cleanUrl = share.compareShareUrl(16, 'ppr')
   assert(cleanUrl === 'https://fflineupsimulator.blaneware.com/?w=16&sc=ppr', `Clean share URL mismatch: ${cleanUrl}`)
   assert(!cleanUrl.includes('l='), 'Share URL should not include empty lineup params')

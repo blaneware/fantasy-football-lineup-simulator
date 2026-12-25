@@ -167,6 +167,46 @@ export function sortCompareRows(rows: PlayerCompareRow[], key: CompareSortKey): 
     .map((row, index) => ({ ...row, rank: index + 1 }))
 }
 
+/** Match the 1-decimal projection shown on Start/Sit cards. */
+export function displayedComparePoints(points: number): number {
+  return Number(points.toFixed(1))
+}
+
+export function highestProjectedIds(
+  playerIds: Array<string | null | undefined>,
+  projections: Map<string, PlayerProjection>,
+): string[] {
+  const ids = playerIds.map((id) => (id ?? '').trim()).filter(Boolean)
+  if (ids.length < COMPARE_MIN_PLAYERS) return []
+
+  const scored: Array<{ id: string; points: number }> = []
+  for (const id of ids) {
+    const proj = projections.get(id)
+    if (!proj) continue
+    scored.push({
+      id,
+      points: displayedComparePoints(proj.bye ? 0 : proj.points),
+    })
+  }
+  if (scored.length < COMPARE_MIN_PLAYERS) return []
+
+  const max = Math.max(...scored.map((row) => row.points))
+  return scored.filter((row) => row.points === max).map((row) => row.id)
+}
+
+export function topProjectionBadgeLabel(tied: boolean): string {
+  return tied ? 'Tied · Highest Proj.' : 'Top Projection'
+}
+
+export function simLeaderOutsideProjectionLead(
+  projectionLeaderIds: string[],
+  rows: PlayerCompareRow[],
+): boolean {
+  if (projectionLeaderIds.length === 0 || rows.length < COMPARE_MIN_PLAYERS) return false
+  const simLeader = sortCompareRows(rows, 'avg')[0]
+  return Boolean(simLeader && !projectionLeaderIds.includes(simLeader.playerId))
+}
+
 export function compareVerdict(
   rows: PlayerCompareRow[],
   names: Record<string, string> = {},

@@ -10,8 +10,11 @@ import {
   COMPARE_MIN_PLAYERS,
   COMPARE_TRIALS,
   compareVerdict,
+  highestProjectedIds,
   runPlayerCompare,
+  simLeaderOutsideProjectionLead,
   sortCompareRows,
+  topProjectionBadgeLabel,
   type CompareSortKey,
   type PlayerCompareSuccess,
 } from '../lib/playerCompare'
@@ -38,6 +41,14 @@ function compareKey(
   unavailableIds: Set<string>,
 ): string {
   return [week, JSON.stringify(scoring), slots.join(','), [...unavailableIds].sort().join(',')].join('|')
+}
+
+function TopProjectionBadge({ tied }: { tied: boolean }) {
+  return (
+    <span className={`top-proj-badge ${tied ? 'tied' : ''}`}>
+      {topProjectionBadgeLabel(tied)}
+    </span>
+  )
 }
 
 function CompareRangeBar({
@@ -133,6 +144,15 @@ export function PlayerCompare({
   const rankedRows = visibleResult ? sortCompareRows(visibleResult.rows, sortKey) : []
   const verdict = visibleResult ? compareVerdict(visibleResult.rows, names) : null
   const scaleMax = rankedRows.reduce((max, row) => Math.max(max, row.ceiling), 1)
+  const projectionLeaderIds = useMemo(
+    () => highestProjectedIds(selected, projections),
+    [selected, projections],
+  )
+  const projectionLeaders = useMemo(() => new Set(projectionLeaderIds), [projectionLeaderIds])
+  const projectionTied = projectionLeaderIds.length > 1
+  const simDiffersFromProjection = Boolean(
+    visibleResult && simLeaderOutsideProjectionLead(projectionLeaderIds, visibleResult.rows),
+  )
 
   function resize(nextCount: number) {
     const clamped = Math.min(COMPARE_MAX_PLAYERS, Math.max(COMPARE_MIN_PLAYERS, nextCount))
@@ -395,11 +415,12 @@ export function PlayerCompare({
         {slots.map((id, index) => {
           const proj = id ? projections.get(id) : null
           const injury = id ? injuryFor(id, liveInjuries) : null
+          const isTopProjection = Boolean(id && projectionLeaders.has(id))
           return (
             <div key={`slot-${index}`} className="compare-slot">
               <button
                 type="button"
-                className={`compare-pick team-accent ${openSlot === index ? 'open' : ''}`}
+                className={`compare-pick team-accent${openSlot === index ? ' open' : ''}${isTopProjection ? ' top-proj' : ''}`}
                 style={proj ? ({ ['--team-accent']: teamAccent(proj.player.team) } as CSSProperties) : undefined}
                 onClick={() => {
                   setOpenSlot(index)
@@ -418,6 +439,7 @@ export function PlayerCompare({
                       <small>
                         {proj.player.team} · {positionLabel(proj.player.pos)} · {proj.bye ? 'BYE' : `${pts(proj.points)} proj`}
                       </small>
+                      {isTopProjection ? <TopProjectionBadge tied={projectionTied} /> : null}
                       <MatchupBadge proj={proj} />
                     </span>
                   </span>
@@ -499,6 +521,11 @@ export function PlayerCompare({
             <span className={`verdict-badge ${verdict.tone}`}>{verdict.label}</span>
             <p>{verdict.subtitle}</p>
           </div>
+          {simDiffersFromProjection ? (
+            <p className="compare-proj-note">
+              Orange highlight marks the highest weekly projection. The Start/Lean result follows the {visibleResult.trials.toLocaleString()}-sim ranking.
+            </p>
+          ) : null}
           <div className="seg compact compare-sort" role="group" aria-label="Rank strategy">
             {([
               ['avg', 'Avg pts'],
@@ -522,10 +549,11 @@ export function PlayerCompare({
             const proj = projections.get(row.playerId)
             if (!proj) return null
             const injury = injuryFor(row.playerId, liveInjuries)
+            const isTopProjection = projectionLeaders.has(row.playerId)
             return (
               <article
                 key={row.playerId}
-                className={`compare-row team-accent rank-${row.rank}`}
+                className={`compare-row team-accent rank-${row.rank}${isTopProjection ? ' top-proj' : ''}`}
                 style={{ ['--team-accent']: teamAccent(proj.player.team) } as CSSProperties}
               >
                 <span className="compare-rank">#{row.rank}</span>
@@ -537,7 +565,11 @@ export function PlayerCompare({
                       <span className="player-name">{proj.player.name}</span>
                       <InjuryBadge record={injury} compact />
                     </b>
-                    <small>{proj.player.team} · {positionLabel(proj.player.pos)}</small>
+                    <small>
+                      {proj.player.team} · {positionLabel(proj.player.pos)}
+                      {proj.bye ? ' · BYE' : ` · ${pts(proj.points)} proj`}
+                    </small>
+                    {isTopProjection ? <TopProjectionBadge tied={projectionTied} /> : null}
                     <MatchupBadge proj={proj} />
                   </div>
                   <CompareRangeBar floor={row.floor} median={row.median} ceiling={row.ceiling} scaleMax={scaleMax} />

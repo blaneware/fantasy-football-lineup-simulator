@@ -1,18 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { PLAYERS } from '../data/players'
 import { teamLabel } from '../data/teams'
+import { compareShareText, compareShareUrl } from '../lib/compareShare'
 import { pts } from '../lib/format'
 import { INJURY_LABELS, injuryFor } from '../lib/injuries'
+import { MATCHUP_RANK_LEGEND, matchupLabel } from '../lib/matchup'
 import {
   COMPARE_MAX_PLAYERS,
   COMPARE_MIN_PLAYERS,
   COMPARE_TRIALS,
+  compareVerdict,
   runPlayerCompare,
+  sortCompareRows,
+  type CompareSortKey,
   type PlayerCompareSuccess,
 } from '../lib/playerCompare'
 import { positionClass, positionLabel } from '../lib/positions'
-import { MATCHUP_RANK_LEGEND } from '../lib/matchup'
 import { scoringLabel } from '../lib/scoring'
+import { downloadCanvas, drawCompareShareCard, xIntentUrl } from '../lib/shareCard'
+import { compareStatPills } from '../lib/statLine'
 import type { InjuryRecord, PlayerProjection, ScoringSettings } from '../lib/types'
 import { InjuryBadge } from './InjuryBadge'
 import { MatchupBadge } from './MatchupBadge'
@@ -30,6 +36,26 @@ function compareKey(
   unavailableIds: Set<string>,
 ): string {
   return [week, JSON.stringify(scoring), slots.join(','), [...unavailableIds].sort().join(',')].join('|')
+}
+
+function CompareRangeBar({
+  floor,
+  median,
+  ceiling,
+  scaleMax,
+}: {
+  floor: number
+  median: number
+  ceiling: number
+  scaleMax: number
+}) {
+  const max = Math.max(scaleMax, 1)
+  return (
+    <span className="range compare-range" aria-label={`Floor ${pts(floor)}, median ${pts(median)}, ceiling ${pts(ceiling)}`}>
+      <i style={{ left: `${(floor / max) * 100}%`, width: `${Math.max(4, ((ceiling - floor) / max) * 100)}%` }} />
+      <b style={{ left: `${(median / max) * 100}%` }} />
+    </span>
+  )
 }
 
 export function PlayerCompare({
@@ -53,6 +79,10 @@ export function PlayerCompare({
   const [resultKey, setResultKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [elapsedMs, setElapsedMs] = useState<number | null>(null)
+  const [sortKey, setSortKey] = useState<CompareSortKey>('avg')
+  const [shareOpen, setShareOpen] = useState(false)
+  const [shareNote, setShareNote] = useState<string | null>(null)
+  const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
   const selected = filledIds(slots)
   const scoringName = scoringLabel(scoring)
@@ -80,6 +110,19 @@ export function PlayerCompare({
     rows.sort((a, b) => (projections.get(b.id)?.points ?? 0) - (projections.get(a.id)?.points ?? 0))
     return rows.slice(0, 12)
   }, [query, selected, slots, openSlot, liveInjuries, projections])
+
+  const names = useMemo(() => {
+    const map: Record<string, string> = {}
+    for (const id of selected) {
+      const proj = projections.get(id)
+      if (proj) map[id] = proj.player.name
+    }
+    return map
+  }, [selected, projections])
+
+  const rankedRows = visibleResult ? sortCompareRows(visibleResult.rows, sortKey) : []
+  const verdict = visibleResult ? compareVerdict(visibleResult.rows, names) : null
+  const scaleMax = rankedRows.reduce((max, row) => Math.max(max, row.ceiling), 1)
 
   function resize(nextCount: number) {
     const clamped = Math.min(COMPARE_MAX_PLAYERS, Math.max(COMPARE_MIN_PLAYERS, nextCount))
@@ -113,6 +156,8 @@ export function PlayerCompare({
     setResultKey(null)
     setError(null)
     setElapsedMs(null)
+    setSortKey('avg')
+    setShareOpen(false)
   }
 
   function run() {
@@ -130,10 +175,64 @@ export function PlayerCompare({
     setResult(next)
     setResultKey(currentKey)
     setElapsedMs(elapsed)
+    setSortKey('avg')
+  }
+
+  function sharePlayers() {
+    return rankedRows.flatMap((row) => {
+      const proj = projections.get(row.playerId)
+      if (!proj) return []
+      return [{
+        rank: row.rank,
+        name: proj.player.name,
+        pos: positionLabel(proj.player.pos),
+        team: proj.player.team,
+        matchup: matchupLabel(proj),
+        avg: row.avg,
+        floor: row.floor,
+        ceiling: row.ceiling,
+        firstPlaceRate: row.firstPlaceRate,
+      }]
+    })
+  }
+
+  function shareInput() {
+    return {
+      week,
+      scoring: scoringName,
+      verdict,
+      players: sharePlayers(),
+      matchupUrl: compareShareUrl(window.location.search),
+    }
+  }
+
+  function drawShare() {
+    if (!shareCanvasRef.current || !verdict) return
+    drawCompareShareCard(shareCanvasRef.current, {
+      week,
+      scoring: scoringName,
+      verdictLabel: verdict.label,
+      verdictSubtitle: verdict.subtitle,
+      players: sharePlayers(),
+    })
+  }
+
+  function openShare() {
+    setShareOpen(true)
+    setShareNote(null)
+    window.requestAnimationFrame(() => drawShare())
+  }
+
+  async function copyShare() {
+    try {
+      await navigator.clipboard.writeText(compareShareText(shareInput()))
+      setShareNote('Start/sit post copied')
+    } catch {
+      setShareNote('Copy failed')
+    }
   }
 
   const canRun = slots.every(Boolean) && selected.length >= COMPARE_MIN_PLAYERS
-  const leaderAvg = visibleResult?.rows[0]?.avg ?? 0
 
   return (
     <section className="panel compare-panel" aria-label="Who should I start? Quick compare">
@@ -251,20 +350,44 @@ export function PlayerCompare({
         <button className="primary" type="button" onClick={run} disabled={!canRun}>
           Run start/sit simulation
         </button>
+        {visibleResult ? (
+          <button className="ghost" type="button" onClick={openShare}>Share Start/Sit</button>
+        ) : null}
         {!canRun ? <small>Pick {count} different players to rank them.</small> : null}
       </div>
 
       {visibleError ? <p className="form-error">{visibleError}</p> : null}
       {result && !visibleResult ? <p className="lede">Players, week, or scoring changed. Run the simulation again.</p> : null}
 
-      {visibleResult && (
+      {visibleResult && verdict && (
         <div className="compare-results">
-          <p className="compare-metric-label">Ranked by average points across {visibleResult.trials.toLocaleString()} simulations</p>
-          {visibleResult.rows.map((row) => {
+          <div className="compare-verdict">
+            <span className={`verdict-badge ${verdict.tone}`}>{verdict.label}</span>
+            <p>{verdict.subtitle}</p>
+          </div>
+          <div className="seg compact compare-sort" role="group" aria-label="Rank strategy">
+            {([
+              ['avg', 'Avg pts'],
+              ['floor', 'Safe Floor'],
+              ['ceiling', 'Chase Upside'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={sortKey === key ? 'on' : ''}
+                onClick={() => setSortKey(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="compare-metric-label">
+            Ranked by {sortKey === 'floor' ? 'Floor 15%' : sortKey === 'ceiling' ? 'Ceiling 85%' : 'average points'} across {visibleResult.trials.toLocaleString()} simulations
+          </p>
+          {rankedRows.map((row) => {
             const proj = projections.get(row.playerId)
             if (!proj) return null
             const injury = injuryFor(row.playerId, liveInjuries)
-            const width = leaderAvg > 0 ? Math.max(8, (row.avg / leaderAvg) * 100) : 8
             return (
               <article key={row.playerId} className={`compare-row rank-${row.rank}`}>
                 <span className="compare-rank">#{row.rank}</span>
@@ -278,8 +401,11 @@ export function PlayerCompare({
                     <small>{proj.player.team} · {positionLabel(proj.player.pos)}</small>
                     <MatchupBadge proj={proj} />
                   </div>
-                  <div className="compare-bar" aria-hidden="true">
-                    <i style={{ width: `${width}%` }} />
+                  <CompareRangeBar floor={row.floor} median={row.median} ceiling={row.ceiling} scaleMax={scaleMax} />
+                  <div className="compare-statline">
+                    {compareStatPills(proj).map((pill) => (
+                      <span key={pill}>{pill}</span>
+                    ))}
                   </div>
                   <div className="compare-stats">
                     <span><em>Avg pts</em><strong>{pts(row.avg)}</strong></span>
@@ -298,6 +424,41 @@ export function PlayerCompare({
           </p>
         </div>
       )}
+
+      {shareOpen && visibleResult && verdict ? (
+        <div className="modal-backdrop" onClick={() => setShareOpen(false)} role="presentation">
+          <div className="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="compare-share-title" onClick={(event) => event.stopPropagation()}>
+            <div className="panel-head">
+              <div>
+                <h2 id="compare-share-title">Share Start/Sit</h2>
+                <p>Download a PNG, copy the post, or open X. Nothing is posted automatically.</p>
+              </div>
+              <button className="ghost" type="button" onClick={() => setShareOpen(false)}>Close</button>
+            </div>
+            <canvas ref={shareCanvasRef} className="share-preview" />
+            <div className="quick-row">
+              <button
+                className="primary"
+                type="button"
+                onClick={() => {
+                  if (!shareCanvasRef.current) return
+                  drawShare()
+                  downloadCanvas(shareCanvasRef.current, `start-sit-week-${week}.png`)
+                  setShareNote('Start/sit card downloaded')
+                }}
+              >
+                Download PNG
+              </button>
+              <button className="ghost" type="button" onClick={() => void copyShare()}>Copy link/text</button>
+              <a className="primary link-btn" href={xIntentUrl(compareShareText(shareInput()))} target="_blank" rel="noreferrer">
+                Share to X
+              </a>
+            </div>
+            {shareNote ? <p className="lede">{shareNote}</p> : null}
+            <p className="share-copy">{compareShareText(shareInput())}</p>
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }

@@ -137,6 +137,84 @@ function roundRect(
   ctx.closePath()
 }
 
+export function drawCompareShareCard(
+  canvas: HTMLCanvasElement,
+  input: {
+    week: number
+    scoring: string
+    verdictLabel: string
+    verdictSubtitle: string
+    players: {
+      rank: number
+      name: string
+      pos: string
+      team: string
+      matchup: string
+      avg: number
+      floor: number
+      ceiling: number
+      firstPlaceRate: number
+    }[]
+  },
+): void {
+  const width = 2400
+  const height = 1350
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  ctx.fillStyle = '#05091D'
+  ctx.fillRect(0, 0, width, height)
+  ctx.fillStyle = '#131B38'
+  roundRect(ctx, 56, 56, width - 112, height - 112, 48)
+  ctx.fill()
+  ctx.strokeStyle = '#2A3A66'
+  ctx.lineWidth = 4
+  ctx.stroke()
+
+  ctx.fillStyle = '#00FFF9'
+  ctx.font = '700 40px Outfit, sans-serif'
+  ctx.fillText('WHO SHOULD I START?  ·  START OR SIT', 120, 160)
+
+  ctx.fillStyle = '#93A4C7'
+  ctx.font = '500 34px Outfit, sans-serif'
+  ctx.fillText(`2026 Week ${input.week}  ·  ${input.scoring}  ·  10,000 sims`, 120, 214)
+
+  ctx.fillStyle = '#34d399'
+  ctx.font = '700 64px Outfit, sans-serif'
+  ctx.fillText(input.verdictLabel, 120, 310)
+  ctx.fillStyle = '#F4F7FF'
+  ctx.font = '600 40px Outfit, sans-serif'
+  ctx.fillText(input.verdictSubtitle, 120, 368)
+
+  input.players.forEach((player, index) => {
+    const y = 470 + index * 170
+    ctx.fillStyle = '#00FFF9'
+    ctx.font = '700 42px "IBM Plex Mono", monospace'
+    ctx.fillText(`#${player.rank}`, 120, y)
+    ctx.fillStyle = '#F4F7FF'
+    ctx.font = '700 42px Outfit, sans-serif'
+    ctx.fillText(player.name, 230, y)
+    ctx.fillStyle = '#93A4C7'
+    ctx.font = '500 28px Outfit, sans-serif'
+    ctx.fillText(`${player.team} · ${player.pos}  ·  ${player.matchup}`, 230, y + 42)
+    ctx.fillStyle = '#00FFF9'
+    ctx.font = '700 36px "IBM Plex Mono", monospace'
+    ctx.fillText(`${pts(player.avg)} avg`, 1480, y)
+    ctx.fillStyle = '#93A4C7'
+    ctx.font = '500 28px Outfit, sans-serif'
+    ctx.fillText(`Floor ${pts(player.floor)}   Ceil ${pts(player.ceiling)}   #1 ${(player.firstPlaceRate * 100).toFixed(1)}%`, 1480, y + 42)
+  })
+
+  ctx.fillStyle = '#93A4C7'
+  ctx.font = '500 30px Outfit, sans-serif'
+  ctx.fillText('Projections vary. Trust your gut.', 120, 1188)
+  ctx.fillStyle = '#00FFF9'
+  ctx.font = '700 34px Outfit, sans-serif'
+  ctx.fillText('fflineupsimulator.blaneware.com', 120, 1240)
+}
+
 export function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {
   const link = document.createElement('a')
   link.download = filename

@@ -17,6 +17,7 @@ try {
   const matchup = await server.ssrLoadModule('/src/lib/matchup.ts')
   const defense = await server.ssrLoadModule('/src/data/defense.ts')
   const players = await server.ssrLoadModule('/src/data/players.ts')
+  const share = await server.ssrLoadModule('/src/lib/compareShare.ts')
 
   assert(persist.DEFAULT_WEEK === 16, `Default week should be 16, got ${persist.DEFAULT_WEEK}`)
 
@@ -120,6 +121,67 @@ try {
 
   assert(allen7.bye && allen7.label === 'BYE' && allen7.badgeClass === 'tough', 'Week 7 Allen should show BYE')
   assert(allen7.opponent == null && allen7.oppRank == null, 'Bye weeks should not invent an opponent or rank')
+
+  const twoStart = compare.compareVerdict([
+    { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.63 },
+    { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 11, ceiling: 26, firstPlaceRate: 0.37 },
+  ], { a: 'Alpha', b: 'Beta' })
+  const twoLean = compare.compareVerdict([
+    { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.58 },
+    { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 11, ceiling: 26, firstPlaceRate: 0.42 },
+  ], { a: 'Alpha', b: 'Beta' })
+  const twoClose = compare.compareVerdict([
+    { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.52 },
+    { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 11, ceiling: 26, firstPlaceRate: 0.48 },
+  ], { a: 'Alpha', b: 'Beta' })
+  assert(twoStart?.label === 'Start' && twoStart.subtitle === 'Start Alpha', '2-player 63% should be Start')
+  assert(twoLean?.label === 'Lean' && twoLean.subtitle === 'Lean Alpha', '2-player 58% should be Lean')
+  assert(twoClose?.label === 'Close call', '2-player 52% should be Close call')
+
+  const fourStart = compare.compareVerdict([
+    { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.51 },
+    { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 14, ceiling: 30, firstPlaceRate: 0.22 },
+    { playerId: 'c', rank: 3, avg: 16, median: 15, floor: 10, ceiling: 24, firstPlaceRate: 0.17 },
+    { playerId: 'd', rank: 4, avg: 12, median: 11, floor: 8, ceiling: 18, firstPlaceRate: 0.10 },
+  ], { a: 'Alpha' })
+  const fourLean = compare.compareVerdict([
+    { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.34 },
+    { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 14, ceiling: 30, firstPlaceRate: 0.26 },
+    { playerId: 'c', rank: 3, avg: 16, median: 15, floor: 10, ceiling: 24, firstPlaceRate: 0.22 },
+    { playerId: 'd', rank: 4, avg: 12, median: 11, floor: 8, ceiling: 18, firstPlaceRate: 0.18 },
+  ], { a: 'Alpha' })
+  const fourClose = compare.compareVerdict([
+    { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 12, ceiling: 28, firstPlaceRate: 0.29 },
+    { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 14, ceiling: 30, firstPlaceRate: 0.26 },
+    { playerId: 'c', rank: 3, avg: 16, median: 15, floor: 10, ceiling: 24, firstPlaceRate: 0.24 },
+    { playerId: 'd', rank: 4, avg: 12, median: 11, floor: 8, ceiling: 18, firstPlaceRate: 0.21 },
+  ], { a: 'Alpha' })
+  assert(fourStart?.label === 'Start', '4-player 51% leader should be Start')
+  assert(fourLean?.label === 'Lean', '4-player 8-point margin should be Lean')
+  assert(fourClose?.label === 'Close call', '4-player 3-point margin should be Close call')
+
+  const sortRows = [
+    { playerId: 'a', rank: 1, avg: 20, median: 19, floor: 11, ceiling: 26, firstPlaceRate: 0.4 },
+    { playerId: 'b', rank: 2, avg: 18, median: 17, floor: 14, ceiling: 25, firstPlaceRate: 0.3 },
+    { playerId: 'c', rank: 3, avg: 16, median: 15, floor: 10, ceiling: 31, firstPlaceRate: 0.3 },
+  ]
+  assert(compare.sortCompareRows(sortRows, 'avg').map((row) => row.playerId).join(',') === 'a,b,c', 'Avg sort should keep a,b,c')
+  assert(compare.sortCompareRows(sortRows, 'floor').map((row) => row.playerId).join(',') === 'b,a,c', 'Safe Floor should rank b first')
+  assert(compare.sortCompareRows(sortRows, 'ceiling').map((row) => row.playerId).join(',') === 'c,a,b', 'Chase Upside should rank c first')
+  assert(compare.sortCompareRows(sortRows, 'floor')[0].rank === 1, 'Sorted rows should be re-ranked from #1')
+
+  const post = share.compareShareText({
+    week: 16,
+    scoring: 'PPR',
+    verdict: twoStart,
+    players: [
+      { rank: 1, name: 'Jahmyr Gibbs', pos: 'RB', team: 'DET', matchup: 'vs NYG', avg: 21.6, floor: 14.7, ceiling: 28.8, firstPlaceRate: 0.377 },
+      { rank: 2, name: 'Josh Allen', pos: 'QB', team: 'BUF', matchup: '@ DEN', avg: 20.6, floor: 14.1, ceiling: 27.2, firstPlaceRate: 0.322 },
+    ],
+    matchupUrl: 'https://fflineupsimulator.blaneware.com/?w=16&sc=ppr',
+  })
+  assert(post.includes('Who should I start?') && post.includes('Trust your gut'), 'Share text should include the requested phrases')
+  assert(share.twitterWeightedLength(post) <= 280, `Share text is ${share.twitterWeightedLength(post)} weighted chars`)
 
   console.log(`player compare checks passed in ${elapsed.toFixed(1)}ms for 4-player / 10,000 sims`)
 } finally {

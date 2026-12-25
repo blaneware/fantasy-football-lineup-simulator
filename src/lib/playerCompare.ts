@@ -5,6 +5,9 @@ export const COMPARE_TRIALS = 10000
 export const COMPARE_MIN_PLAYERS = 2
 export const COMPARE_MAX_PLAYERS = 4
 
+export type CompareSortKey = 'avg' | 'floor' | 'ceiling'
+export type CompareVerdictId = 'start' | 'lean' | 'close'
+
 export interface PlayerCompareRow {
   playerId: string
   rank: number
@@ -13,6 +16,14 @@ export interface PlayerCompareRow {
   floor: number
   ceiling: number
   firstPlaceRate: number
+}
+
+export interface CompareVerdict {
+  id: CompareVerdictId
+  label: 'Start' | 'Lean' | 'Close call'
+  tone: 'good' | 'caution' | 'muted'
+  playerId: string
+  subtitle: string
 }
 
 export interface PlayerCompareSuccess {
@@ -136,5 +147,60 @@ export function runPlayerCompare(
     trials,
     week: prepared[0]?.week ?? 0,
     rows,
+  }
+}
+
+function sortValue(row: PlayerCompareRow, key: CompareSortKey): number {
+  if (key === 'floor') return row.floor
+  if (key === 'ceiling') return row.ceiling
+  return row.avg
+}
+
+export function sortCompareRows(rows: PlayerCompareRow[], key: CompareSortKey): PlayerCompareRow[] {
+  return [...rows]
+    .sort((a, b) => {
+      const delta = sortValue(b, key) - sortValue(a, key)
+      if (delta !== 0) return delta
+      if (b.avg !== a.avg) return b.avg - a.avg
+      return a.playerId.localeCompare(b.playerId)
+    })
+    .map((row, index) => ({ ...row, rank: index + 1 }))
+}
+
+export function compareVerdict(
+  rows: PlayerCompareRow[],
+  names: Record<string, string> = {},
+): CompareVerdict | null {
+  if (rows.length < 2) return null
+  const ranked = sortCompareRows(rows, 'avg')
+  const leader = ranked[0]
+  const runnerUp = ranked[1]
+  if (!leader || !runnerUp) return null
+  const leadPct = leader.firstPlaceRate
+  const margin = leadPct - runnerUp.firstPlaceRate
+  const name = names[leader.playerId] ?? 'the top player'
+
+  let id: CompareVerdictId = 'close'
+  if (ranked.length === 2) {
+    if (leadPct >= 0.62) id = 'start'
+    else if (leadPct >= 0.55) id = 'lean'
+  } else if (leadPct >= 0.5 || margin >= 0.15) {
+    id = 'start'
+  } else if (margin >= 0.07) {
+    id = 'lean'
+  }
+
+  if (id === 'start') {
+    return { id, label: 'Start', tone: 'good', playerId: leader.playerId, subtitle: `Start ${name}` }
+  }
+  if (id === 'lean') {
+    return { id, label: 'Lean', tone: 'caution', playerId: leader.playerId, subtitle: `Lean ${name}` }
+  }
+  return {
+    id,
+    label: 'Close call',
+    tone: 'muted',
+    playerId: leader.playerId,
+    subtitle: 'Close call — either way, trust your gut.',
   }
 }

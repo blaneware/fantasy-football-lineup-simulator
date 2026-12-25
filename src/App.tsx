@@ -444,9 +444,7 @@ export default function App() {
             {' '}No login required.
           </p>
           <div className="hero-actions" style={{ marginTop: 14 }}>
-            <button className="primary" onClick={() => chooseMode('player')}>Player vs. Player</button>
-            <button className="ghost" onClick={() => chooseMode('lineup')}>Lineup vs. Lineup</button>
-            <button className="ghost" onClick={openShareCard}>Share Result Card</button>
+            <button className="primary" onClick={openShareCard}>Share Result Card</button>
             <button className="ghost" onClick={() => void challengeOpponent()}>Challenge Your Opponent</button>
           </div>
         </div>
@@ -464,11 +462,15 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="hero-metrics">
-            <Metric label="Projected" value={pts(summary.projected)} accent />
-            <Metric label="Floor 15%" value={pts(summary.floor)} />
-            <Metric label="Median" value={pts(summary.median)} />
-            <Metric label="Ceiling 85%" value={pts(summary.ceiling)} />
+          <div className="winprob-empty">
+            <p className="eyebrow">Win Probability</p>
+            <h2>See your win probability here with each update you make in the simulator.</h2>
+            <div className="hero-metrics subdued">
+              <Metric label="Projected" value={pts(summary.projected)} accent />
+              <Metric label="Floor 15%" value={pts(summary.floor)} />
+              <Metric label="Median" value={pts(summary.median)} />
+              <Metric label="Ceiling 85%" value={pts(summary.ceiling)} />
+            </div>
           </div>
         )}
       </section>
@@ -494,8 +496,6 @@ export default function App() {
           </button>
         ))}
       </nav>
-
-      <ModeSwitcher mode={simMode} onChange={chooseMode} compact />
 
       <main className="layout">
         <section className={`panel lineup-panel ${mobileTab === 'lineup' ? 'show' : ''}`}>

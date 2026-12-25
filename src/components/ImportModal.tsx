@@ -121,7 +121,9 @@ export function ImportModal({
             </button>
           ))}
         </div>
-        {platform === 'sleeper' && <SleeperTab onImport={onImport} />}
+        {platform === 'sleeper' && (
+          <SleeperTab onImport={onImport} onScreenshot={() => setPlatform('screenshot')} />
+        )}
         {platform === 'espn' && (
           <EspnTab slots={slots} scoring={scoring} onImport={onImport} onScreenshot={() => setPlatform('screenshot')} />
         )}
@@ -138,8 +140,10 @@ export function ImportModal({
 
 function SleeperTab({
   onImport,
+  onScreenshot,
 }: {
   onImport: (result: ImportResult) => void
+  onScreenshot: () => void
 }) {
   const [username, setUsername] = useState('')
   const [busy, setBusy] = useState(false)
@@ -221,6 +225,7 @@ function SleeperTab({
       </div>
       {error && <p className="form-error">{error}</p>}
       <p className="hint">Scoring, roster slots, and starters import automatically from the selected league.</p>
+      <ScreenshotShortcut onScreenshot={onScreenshot} />
     </div>
   )
 }

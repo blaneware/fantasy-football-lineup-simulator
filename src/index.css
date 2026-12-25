@@ -735,19 +735,45 @@ textarea { min-height: 140px; resize: vertical; }
 }
 .ocr-review { display: grid; gap: 10px; }
 .ocr-review h3 { font-size: 16px; letter-spacing: -0.02em; }
+.ocr-section { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .ocr-player-list { display: grid; gap: 8px; }
 .ocr-player {
   display: grid;
-  grid-template-columns: 22px 1fr;
-  gap: 10px;
-  align-items: center;
+  gap: 8px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--bg-2);
 }
+.ocr-player.bench { opacity: 0.92; }
+.ocr-player.ambiguous { border-color: var(--amber); }
+.ocr-player-main {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  align-items: center;
+}
 .ocr-player small { display: block; color: var(--muted); }
 .ocr-player input { width: 18px; height: 18px; }
+.ocr-source { font-size: 12px; }
+.ocr-pick { display: grid; gap: 6px; }
+.ocr-warn {
+  display: inline-flex;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #3a2d12;
+  color: var(--amber);
+  font-size: 12px;
+}
+.ocr-pick-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.ocr-chip { min-height: 36px; padding: 6px 10px; }
+.ocr-chip.on { border-color: var(--cyan); color: var(--cyan); }
+.ocr-swap { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.ocr-swap select { min-height: 40px; }
+.ocr-detected { display: grid; gap: 8px; }
+.ocr-detected summary { cursor: pointer; color: var(--cyan); }
+.ocr-unmatched { display: grid; gap: 4px; }
 .pro-features { margin: 0 0 14px; padding-left: 18px; color: var(--muted); line-height: 1.6; }
 .share-preview { width: 100%; border-radius: 12px; border: 1px solid var(--line); margin: 10px 0; }
 

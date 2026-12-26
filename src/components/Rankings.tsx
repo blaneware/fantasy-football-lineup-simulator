@@ -55,12 +55,14 @@ export function Rankings({
   liveInjuries,
   compareIds,
   onToggleCompare,
+  scheduleRevision = 0,
 }: {
   week: number
   scoring: ScoringSettings
   liveInjuries: Record<string, InjuryRecord> | null
   compareIds: string[]
   onToggleCompare: (playerId: string) => void
+  scheduleRevision?: number
 }) {
   const [horizon, setHorizon] = useState<RankHorizon>('week')
   const [filter, setFilter] = useState<PosFilter>('ALL')
@@ -71,19 +73,22 @@ export function Rankings({
 
   const rows = useMemo(
     () =>
-      buildRankRows({
-        week,
-        scoring,
-        horizon,
-        filter,
-        query,
-        hideOutIr,
-        sortKey,
-        sortDir,
-        injuryStatus: (playerId) => injuryFor(playerId, liveInjuries).status,
-        teamName: teamLabel,
-      }),
-    [week, scoring, horizon, filter, query, hideOutIr, sortKey, sortDir, liveInjuries],
+      {
+        void scheduleRevision
+        return buildRankRows({
+          week,
+          scoring,
+          horizon,
+          filter,
+          query,
+          hideOutIr,
+          sortKey,
+          sortDir,
+          injuryStatus: (playerId) => injuryFor(playerId, liveInjuries).status,
+          teamName: teamLabel,
+        })
+      },
+    [week, scoring, horizon, filter, query, hideOutIr, sortKey, sortDir, liveInjuries, scheduleRevision],
   )
 
   const scoringName = scoringLabel(scoring)

@@ -1,15 +1,22 @@
 import { monetization } from '../config/monetization'
 import { DEFAULT_SLOTS, decodeLineup, decodeSlots, emptyLineup, encodeLineup, encodeSlots, remapLineup } from './lineup'
+import { cachedCurrentWeek, clampRegularWeek, fallbackCurrentWeek } from './nflSchedule'
 import { presetSettings } from './scoring'
 import type { AppState, ScoringSettings } from './types'
 
 const STORAGE_KEY = 'lineup-lab-2026-v1'
 
-export const DEFAULT_WEEK = 16
+export function defaultWeek(): number {
+  return cachedCurrentWeek() ?? fallbackCurrentWeek()
+}
 
-function clampWeek(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_WEEK
-  return Math.min(18, Math.max(1, Math.round(value)))
+export function clampWeek(value: number): number {
+  if (!Number.isFinite(value)) return defaultWeek()
+  return clampRegularWeek(value)
+}
+
+export function urlHasExplicitWeek(search = typeof window === 'undefined' ? '' : window.location.search): boolean {
+  return new URLSearchParams(search).has('w')
 }
 
 function parseScoring(params: URLSearchParams, fallback: ScoringSettings): ScoringSettings {
@@ -59,7 +66,7 @@ export function loadState(): AppState {
   const params = new URLSearchParams(window.location.search)
   const slots = decodeSlots(params.get('slots')) ?? stored?.slots ?? DEFAULT_SLOTS
   const scoring = parseScoring(params, stored?.scoring ?? presetSettings('ppr'))
-  const week = params.has('w') ? clampWeek(Number(params.get('w'))) : clampWeek(stored?.week ?? DEFAULT_WEEK)
+  const week = params.has('w') ? clampWeek(Number(params.get('w'))) : defaultWeek()
   const lineup = params.has('l')
     ? decodeLineup(params.get('l'), slots)
     : remapLineup(stored?.lineup ?? emptyLineup(slots), slots)
@@ -70,10 +77,10 @@ export function loadState(): AppState {
   return { week, slots, scoring, lineup, opponent }
 }
 
-export function saveState(state: AppState): void {
+export function saveState(state: AppState, options: { persistWeek?: boolean } = {}): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   const params = new URLSearchParams()
-  params.set('w', String(state.week))
+  if (options.persistWeek || urlHasExplicitWeek()) params.set('w', String(state.week))
   params.set('sc', state.scoring.preset)
   params.set('slots', encodeSlots(state.slots))
   if (state.scoring.tePremium) params.set('te', '1')
@@ -99,6 +106,6 @@ export function saveState(state: AppState): void {
 }
 
 export function shareUrl(state: AppState): string {
-  saveState(state)
+  saveState(state, { persistWeek: true })
   return window.location.href
 }

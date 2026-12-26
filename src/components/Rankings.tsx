@@ -56,6 +56,7 @@ export function Rankings({
   compareIds,
   onToggleCompare,
   scheduleRevision = 0,
+  catalogRevision = 0,
 }: {
   week: number
   scoring: ScoringSettings
@@ -63,6 +64,7 @@ export function Rankings({
   compareIds: string[]
   onToggleCompare: (playerId: string) => void
   scheduleRevision?: number
+  catalogRevision?: number
 }) {
   const [horizon, setHorizon] = useState<RankHorizon>('week')
   const [filter, setFilter] = useState<PosFilter>('ALL')
@@ -75,6 +77,7 @@ export function Rankings({
     () =>
       {
         void scheduleRevision
+        void catalogRevision
         return buildRankRows({
           week,
           scoring,
@@ -88,7 +91,7 @@ export function Rankings({
           teamName: teamLabel,
         })
       },
-    [week, scoring, horizon, filter, query, hideOutIr, sortKey, sortDir, liveInjuries, scheduleRevision],
+    [week, scoring, horizon, filter, query, hideOutIr, sortKey, sortDir, liveInjuries, scheduleRevision, catalogRevision],
   )
 
   const scoringName = scoringLabel(scoring)

@@ -1,11 +1,11 @@
 import { INJURY_SNAPSHOT } from '../data/injuries'
 import { PLAYERS } from '../data/players'
 import { normalizeName } from './names'
+import { loadSleeperCatalog } from './playerCatalog'
 import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
-const SLEEPER_PLAYERS = 'https://api.sleeper.app/v1/players/nfl'
-const CACHE_KEY = 'ffls-injuries-v4'
+const CACHE_KEY = 'ffls-injuries-v5'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
@@ -337,12 +337,10 @@ export async function refreshInjuries(): Promise<Record<string, InjuryRecord>> {
     espnRows = null
   }
 
-  if (!espnRows) {
-    try {
-      sleeperRows = parseSleeper(await fetchJson(SLEEPER_PLAYERS))
-    } catch {
-      sleeperRows = null
-    }
+  try {
+    sleeperRows = parseSleeper(await loadSleeperCatalog())
+  } catch {
+    sleeperRows = null
   }
 
   if (!espnRows && !sleeperRows) {

@@ -15,41 +15,46 @@ export function normalizeName(value: string): string {
 }
 
 const DST_ALIASES = new Map<string, Player>()
-for (const player of PLAYERS) {
-  if (player.pos !== 'DST') continue
-  const team = TEAMS[player.team]
-  const aliases = [
-    player.team,
-    player.name,
-    `${player.team} dst`,
-    `${player.team} def`,
-    `${player.team} d st`,
-    team ? team.name : '',
-    team ? `${team.name} dst` : '',
-    team ? `${team.city} ${team.name}` : '',
-    team ? `${team.city} dst` : '',
-  ]
-  for (const alias of aliases) {
-    const key = normalizeName(alias)
-    if (key) DST_ALIASES.set(key, player)
-  }
-}
-
 const NAME_ALIASES: Record<string, string> = {
   'chig okonkwo': 'chigoziem okonkwo',
 }
-
 const BY_NAME = new Map<string, Player[]>()
-for (const player of PLAYERS) {
-  const key = normalizeName(player.name)
-  const list = BY_NAME.get(key) ?? []
-  list.push(player)
-  BY_NAME.set(key, list)
+
+export function rebuildNameIndex(): void {
+  DST_ALIASES.clear()
+  BY_NAME.clear()
+  for (const player of PLAYERS) {
+    if (player.pos !== 'DST') continue
+    const team = TEAMS[player.team]
+    const aliases = [
+      player.team,
+      player.name,
+      `${player.team} dst`,
+      `${player.team} def`,
+      `${player.team} d st`,
+      team ? team.name : '',
+      team ? `${team.name} dst` : '',
+      team ? `${team.city} ${team.name}` : '',
+      team ? `${team.city} dst` : '',
+    ]
+    for (const alias of aliases) {
+      const key = normalizeName(alias)
+      if (key) DST_ALIASES.set(key, player)
+    }
+  }
+  for (const player of PLAYERS) {
+    const key = normalizeName(player.name)
+    const list = BY_NAME.get(key) ?? []
+    list.push(player)
+    BY_NAME.set(key, list)
+  }
+  for (const [alias, canonical] of Object.entries(NAME_ALIASES)) {
+    const players = BY_NAME.get(canonical)
+    if (players) BY_NAME.set(alias, players)
+  }
 }
-for (const [alias, canonical] of Object.entries(NAME_ALIASES)) {
-  const players = BY_NAME.get(canonical)
-  if (players) BY_NAME.set(alias, players)
-}
+
+rebuildNameIndex()
 
 export function matchPlayer(rawName: string, hintTeam?: string | null, hintPos?: Position | null): Player | null {
   const key = normalizeName(rawName)

@@ -78,6 +78,7 @@ export function PlayerCompare({
   liveInjuries,
   unavailableIds,
   presetIds = null,
+  catalogRevision = 0,
 }: {
   week: number
   scoring: ScoringSettings
@@ -85,6 +86,7 @@ export function PlayerCompare({
   liveInjuries: Record<string, InjuryRecord> | null
   unavailableIds: Set<string>
   presetIds?: string[] | null
+  catalogRevision?: number
 }) {
   const [count, setCount] = useState(2)
   const [slots, setSlots] = useState<Array<string | null>>(EMPTY_SLOTS)
@@ -129,8 +131,9 @@ export function PlayerCompare({
       )
     })
     rows.sort((a, b) => (projections.get(b.id)?.points ?? 0) - (projections.get(a.id)?.points ?? 0))
+    void catalogRevision
     return rows.slice(0, 12)
-  }, [query, selected, slots, openSlot, liveInjuries, projections])
+  }, [query, selected, slots, openSlot, liveInjuries, projections, catalogRevision])
 
   const names = useMemo(() => {
     const map: Record<string, string> = {}

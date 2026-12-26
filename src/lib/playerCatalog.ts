@@ -33,7 +33,10 @@ export interface SleeperCatalogPlayer {
   injury_notes?: string | null
   depth_chart_order?: number | null
   age?: number | null
+  years_exp?: number | null
 }
+
+const RETIRED_NAMES = new Set(['ben roethlisberger', 'eric ebron'])
 
 interface CatalogCache {
   savedAt: number
@@ -227,6 +230,36 @@ async function loadWeekProjections(week: number): Promise<Map<string, Record<str
   return map
 }
 
+function projectionPoints(stats: Record<string, number> | undefined): number | null {
+  if (!stats) return null
+  const pts = Number(stats.pts_ppr ?? stats.pts_half_ppr ?? stats.pts_std)
+  return Number.isFinite(pts) ? pts : null
+}
+
+export function isEligibleLiveAddition(
+  remote: SleeperCatalogPlayer,
+  options: { projectionPts?: number | null; projectionsAvailable?: boolean } = {},
+): boolean {
+  const pos = remote.position as Position
+  const team = teamAbbr(remote.team)
+  const name = sleeperName(remote)
+  const rank = remote.search_rank == null ? NaN : Number(remote.search_rank)
+  if (!name || !team || !SKILL_POS.has(pos)) return false
+  if (RETIRED_NAMES.has(name.toLowerCase())) return false
+  if (remote.active !== true) return false
+  if (!remote.status || remote.status === 'Retired' || remote.status === 'Inactive') return false
+  if (!Number.isFinite(rank) || rank <= 0 || rank > 220) return false
+  const age = Number(remote.age) || 0
+  const depth = remote.depth_chart_order
+  if (age >= 38 && depth == null) return false
+  if ((remote.years_exp ?? 0) >= 16 && depth == null) return false
+  const pts = options.projectionPts
+  if (pts != null && pts <= 0) return false
+  if (options.projectionsAvailable && pts == null && depth == null) return false
+  if (!options.projectionsAvailable && depth == null) return false
+  return true
+}
+
 function addMissingPlayers(
   catalog: Record<string, SleeperCatalogPlayer>,
   projections: Map<string, Record<string, number>>,
@@ -235,19 +268,19 @@ function addMissingPlayers(
   const usedIds = new Set(PLAYERS.map((player) => player.id))
   const usedNames = new Set(PLAYERS.map((player) => player.name.toLowerCase()))
   const additions: Player[] = []
+  const projectionsAvailable = projections.size > 0
 
   const candidates = Object.entries(catalog)
-    .map(([id, remote]) => ({ id, remote, rank: remote.search_rank == null ? 999999 : Number(remote.search_rank) }))
-    .filter(({ id, remote, rank }) => {
+    .map(([id, remote]) => ({
+      id,
+      remote,
+      rank: remote.search_rank == null ? 999999 : Number(remote.search_rank),
+      projectionPts: projectionPoints(projections.get(id)),
+    }))
+    .filter(({ id, remote, projectionPts }) => {
       if (bySleeper.has(id)) return false
-      const pos = remote.position as Position
-      const team = teamAbbr(remote.team)
-      const name = sleeperName(remote)
-      if (!name || !team || !SKILL_POS.has(pos)) return false
-      if (remote.active === false || remote.status === 'Retired') return false
-      if (!Number.isFinite(rank) || rank <= 0 || rank > 220) return false
-      if (usedNames.has(name.toLowerCase())) return false
-      return true
+      if (usedNames.has(sleeperName(remote).toLowerCase())) return false
+      return isEligibleLiveAddition(remote, { projectionPts, projectionsAvailable })
     })
     .sort((a, b) => a.rank - b.rank)
 
@@ -301,11 +334,13 @@ export async function syncPlayerCatalog(): Promise<{ updated: boolean; added: nu
 
   for (const [sleeperId, remote] of Object.entries(catalog)) {
     const name = sleeperName(remote)
+    const team = teamAbbr(remote.team)
     const local =
       bySleeper.get(sleeperId) ??
-      (name ? byName.get(name.toLowerCase())?.find((player) => player.pos === remote.position) : undefined)
+      (name && team
+        ? byName.get(name.toLowerCase())?.find((player) => player.pos === remote.position && player.team === team)
+        : undefined)
     if (!local || local.pos === 'DST') continue
-    const team = teamAbbr(remote.team)
     if (team) teams[local.id] = team
     photos[local.id] = {
       sleeperId,

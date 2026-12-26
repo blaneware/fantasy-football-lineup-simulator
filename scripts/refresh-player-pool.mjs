@@ -191,6 +191,16 @@ function clipNote(value) {
   return text.length > 220 ? `${text.slice(0, 217).trim()}...` : text
 }
 
+function alignedNote(status, value) {
+  const text = clipNote(value)
+  if (!text) return undefined
+  const lower = text.toLowerCase()
+  if ((status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'O') && /\bquestionable\b/.test(lower) && !/\b(injured reserve|\bir\b|ruled out|out for)\b/.test(lower)) {
+    return undefined
+  }
+  return text
+}
+
 async function loadEspnRosters() {
   const byKey = new Map()
   await Promise.all(TEAM_IDS.map(async (team) => {
@@ -361,7 +371,7 @@ ${photoLines.join('\n')}
         source: 'espn',
         updatedAt: item.date || injuries.timestamp || new Date().toISOString(),
         ...(item.details?.type || item.details?.detail ? { bodyPart: item.details.type || item.details.detail } : {}),
-        ...(clipNote(item.shortComment || item.longComment) ? { note: clipNote(item.shortComment || item.longComment) } : {}),
+        ...(alignedNote(status, item.shortComment || item.longComment) ? { note: alignedNote(status, item.shortComment || item.longComment) } : {}),
       }
     }
   }
@@ -383,7 +393,7 @@ ${photoLines.join('\n')}
         source: 'sleeper',
         updatedAt: new Date().toISOString(),
         ...(player.injury_body_part ? { bodyPart: player.injury_body_part } : {}),
-        ...(clipNote(player.injury_notes) ? { note: clipNote(player.injury_notes) } : {}),
+        ...(alignedNote(sleeperStatus, player.injury_notes) ? { note: alignedNote(sleeperStatus, player.injury_notes) } : {}),
       }
     }
   }

@@ -1,11 +1,12 @@
 import { INJURY_SNAPSHOT } from '../data/injuries'
+import { PLAYER_PHOTOS } from '../data/playerPhotos'
 import { PLAYERS } from '../data/players'
 import { normalizeName } from './names'
 import { loadSleeperCatalog } from './playerCatalog'
 import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
-const CACHE_KEY = 'ffls-injuries-v5'
+const CACHE_KEY = 'ffls-injuries-v6'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
@@ -54,6 +55,7 @@ interface EspnInjuryRow {
 }
 
 interface SleeperInjuryRow {
+  sleeperId: string
   name: string
   team: string | null
   pos: string | null
@@ -94,6 +96,16 @@ function clipNote(value: string | null | undefined): string | undefined {
   return text.length > 220 ? `${text.slice(0, 217).trim()}...` : text
 }
 
+export function alignedInjuryNote(status: InjuryStatus, note?: string | null): string | undefined {
+  const text = clipNote(note)
+  if (!text) return undefined
+  const lower = text.toLowerCase()
+  if ((status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'O') && /\bquestionable\b/.test(lower) && !/\b(injured reserve|\bir\b|ruled out|out for)\b/.test(lower)) {
+    return undefined
+  }
+  return text
+}
+
 export function snapshotInjury(playerId: string): InjuryRecord {
   return INJURY_SNAPSHOT[playerId] ?? HEALTHY
 }
@@ -132,30 +144,62 @@ function writeCache(records: Record<string, InjuryRecord>) {
   }
 }
 
+function normalizeTeam(raw: string | null | undefined): string | null {
+  const value = String(raw ?? '').toUpperCase()
+  if (!value) return null
+  if (value === 'WSH' || value === 'WAS') return 'WAS'
+  if (value === 'JAC' || value === 'JAX') return 'JAX'
+  if (value === 'LA' || value === 'LAR') return 'LAR'
+  return value
+}
+
+function normalizePos(raw: string | null | undefined): string | null {
+  const value = String(raw ?? '').toUpperCase()
+  if (!value) return null
+  if (value === 'PK') return 'K'
+  if (value === 'DEF') return 'DST'
+  return value
+}
+
+function positionsMatch(player: Player, pos?: string | null, fantasy: string[] = []): boolean {
+  const mapped = normalizePos(pos)
+  if (mapped && (player.pos === mapped || (mapped === 'DST' && player.pos === 'DST'))) return true
+  return fantasy.some((entry) => normalizePos(entry) === player.pos)
+}
+
 function indexPlayers() {
   const byName = new Map<string, Player[]>()
+  const bySleeper = new Map<string, Player>()
   for (const player of PLAYERS) {
     if (player.pos === 'DST') continue
+    const sleeperId = PLAYER_PHOTOS[player.id]?.sleeperId
+    if (sleeperId) bySleeper.set(sleeperId, player)
     for (const key of aliasKeys(player.name)) {
       const list = byName.get(key) ?? []
       list.push(player)
       byName.set(key, list)
     }
   }
-  return byName
+  return { byName, bySleeper }
 }
 
-function matchLocal(byName: Map<string, Player[]>, name: string, team?: string | null, pos?: string | null): Player | null {
+function matchLocal(
+  byName: Map<string, Player[]>,
+  name: string,
+  team?: string | null,
+  pos?: string | null,
+  fantasy: string[] = [],
+): Player | null {
   const hits: Player[] = []
   for (const key of aliasKeys(name)) {
     hits.push(...(byName.get(key) ?? []))
   }
   if (hits.length === 0) return null
   const unique = [...new Map(hits.map((player) => [player.id, player])).values()]
-  const posHit = pos ? unique.filter((player) => player.pos === pos || (pos === 'DEF' && player.pos === 'DST')) : unique
-  const pool = posHit.length > 0 ? posHit : unique
-  const teamHit = team ? pool.find((player) => player.team === team) : null
-  return teamHit ?? pool[0] ?? null
+  const teamKey = normalizeTeam(team)
+  if (!teamKey || (!normalizePos(pos) && fantasy.length === 0)) return null
+  const matched = unique.filter((player) => player.team === teamKey && positionsMatch(player, pos, fantasy))
+  return matched.length === 1 ? matched[0] : matched[0] ?? null
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -164,7 +208,7 @@ async function fetchJson<T>(url: string): Promise<T> {
   return (await response.json()) as T
 }
 
-function parseEspn(payload: unknown): EspnInjuryRow[] {
+export function parseEspnInjuries(payload: unknown): EspnInjuryRow[] {
   const root = payload as {
     timestamp?: string
     injuries?: {
@@ -191,8 +235,8 @@ function parseEspn(payload: unknown): EspnInjuryRow[] {
       if (abbr === 'WSH') abbr = 'WAS'
       let pos = athlete.position?.abbreviation ?? ''
       if (pos === 'PK') pos = 'K'
-      const short = clipNote(item.shortComment)
-      const long = clipNote(item.longComment)
+      const short = alignedInjuryNote(mapStatus(item.status) ?? 'ACT', item.shortComment)
+      const long = alignedInjuryNote(mapStatus(item.status) ?? 'ACT', item.longComment)
       rows.push({
         name: athlete.displayName,
         team: abbr,
@@ -207,8 +251,9 @@ function parseEspn(payload: unknown): EspnInjuryRow[] {
   return rows
 }
 
-function parseSleeper(payload: unknown): SleeperInjuryRow[] {
+export function parseSleeperInjuries(payload: unknown): SleeperInjuryRow[] {
   const catalog = payload as Record<string, {
+    player_id?: string | null
     full_name?: string | null
     first_name?: string | null
     last_name?: string | null
@@ -221,10 +266,12 @@ function parseSleeper(payload: unknown): SleeperInjuryRow[] {
     injury_notes?: string | null
   }>
   const rows: SleeperInjuryRow[] = []
-  for (const player of Object.values(catalog)) {
+  for (const [id, player] of Object.entries(catalog)) {
     const name = player.full_name || `${player.first_name ?? ''} ${player.last_name ?? ''}`.trim()
     if (!name) continue
+    const status = mapStatus(player.injury_status) ?? mapStatus(player.status) ?? 'ACT'
     rows.push({
+      sleeperId: String(player.player_id || id),
       name,
       team: player.team ?? null,
       pos: player.position ?? null,
@@ -232,17 +279,17 @@ function parseSleeper(payload: unknown): SleeperInjuryRow[] {
       injuryStatus: player.injury_status ?? null,
       rosterStatus: player.status ?? null,
       bodyPart: player.injury_body_part ?? undefined,
-      note: clipNote(player.injury_notes),
+      note: alignedInjuryNote(status, player.injury_notes),
     })
   }
   return rows
 }
 
-function mergeLive(
+export function mergeLiveInjuries(
   espnRows: EspnInjuryRow[] | null,
   sleeperRows: SleeperInjuryRow[] | null,
 ): Record<string, InjuryRecord> {
-  const byName = indexPlayers()
+  const { byName, bySleeper } = indexPlayers()
   const espnById = new Map<string, EspnInjuryRow>()
   const sleeperById = new Map<string, SleeperInjuryRow>()
 
@@ -259,7 +306,7 @@ function mergeLive(
 
   for (const row of sleeperRows ?? []) {
     const pos = row.pos === 'DEF' ? 'DST' : row.pos
-    const local = matchLocal(byName, row.name, row.team, pos)
+    const local = bySleeper.get(row.sleeperId) ?? matchLocal(byName, row.name, row.team, pos, row.fantasy)
     if (!local) continue
     if (!sleeperById.has(local.id)) sleeperById.set(local.id, row)
   }
@@ -292,18 +339,18 @@ function mergeLive(
         source: 'espn',
         updatedAt: espn?.updatedAt || HEALTHY.updatedAt,
         ...(espn?.bodyPart || sleeper?.bodyPart ? { bodyPart: espn?.bodyPart || sleeper?.bodyPart } : {}),
-        ...(espn?.note || sleeper?.note ? { note: espn?.note || sleeper?.note } : {}),
+        ...(alignedInjuryNote(espnStatus, espn?.note || sleeper?.note) ? { note: alignedInjuryNote(espnStatus, espn?.note || sleeper?.note) } : {}),
       }
+    } else if (espnStatus === 'ACT') {
+      next = null
     } else if (sleeperReserve) {
       next = {
         status: sleeperReserve,
         source: 'sleeper',
         updatedAt: new Date().toISOString(),
         ...(sleeper?.bodyPart ? { bodyPart: sleeper.bodyPart } : {}),
-        ...(sleeper?.note ? { note: sleeper.note } : {}),
+        ...(alignedInjuryNote(sleeperReserve, sleeper?.note) ? { note: alignedInjuryNote(sleeperReserve, sleeper?.note) } : {}),
       }
-    } else if (espnStatus === 'ACT') {
-      next = snapshotReserve
     } else if (!espnRows && snapshot) {
       next = snapshot
     } else if (!espnRows && (sleeperInj === 'Q' || sleeperInj === 'D' || sleeperInj === 'O')) {
@@ -332,13 +379,13 @@ export async function refreshInjuries(): Promise<Record<string, InjuryRecord>> {
   let sleeperRows: SleeperInjuryRow[] | null = null
 
   try {
-    espnRows = parseEspn(await fetchJson(ESPN_INJURIES))
+    espnRows = parseEspnInjuries(await fetchJson(ESPN_INJURIES))
   } catch {
     espnRows = null
   }
 
   try {
-    sleeperRows = parseSleeper(await loadSleeperCatalog())
+    sleeperRows = parseSleeperInjuries(await loadSleeperCatalog())
   } catch {
     sleeperRows = null
   }
@@ -347,7 +394,7 @@ export async function refreshInjuries(): Promise<Record<string, InjuryRecord>> {
     return { ...INJURY_SNAPSHOT }
   }
 
-  const records = mergeLive(espnRows, sleeperRows)
+  const records = mergeLiveInjuries(espnRows, sleeperRows)
   writeCache(records)
   return records
 }

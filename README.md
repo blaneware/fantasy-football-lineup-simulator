@@ -1,6 +1,6 @@
 # Fantasy Football Lineup Simulator
 
-A 2026 fantasy football lineup simulator and weekly scoring projector. Pick any week, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation. Use the top **Player vs. Player · Start or Sit**, **Lineup vs. Lineup**, and **Rankings, Projections & Stats** switcher to compare 2–4 players, simulate full lineups, or scan weekly and rest-of-season ranks.
+A fantasy football lineup simulator and weekly scoring projector. On load it opens on the live NFL week and pulls that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. Pick any week from the week strip, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation. Use the top **Player vs. Player · Start or Sit**, **Lineup vs. Lineup**, and **Rankings, Projections & Stats** switcher to compare 2–4 players, simulate full lineups, or scan weekly and rest-of-season ranks.
 
 **Rankings** follows the selected week and scoring. Weekly mode uses that week's simulator projection. ROS mode sums the built-in remaining weeks through Week 18 and labels the total as a simulator sum, not an outside feed. Position filters, live search, sortable floor/median/ceiling columns, data-driven tiers, and a default-on **Hide OUT / IR** toggle keep the board readable. **+ Compare** sends up to 4 players into Start/Sit.
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-The core simulator is free and needs no login. A 302-player 2026 pool with current NFL teams and Week 16 opponents, Week 16 injury tags, official schedule and bye weeks, and defense-vs-position ranks ship with the app. Injury badges refresh from ESPN’s public feed when available and fall back to the bundled snapshot.
+The core simulator is free and needs no login. A 302-player pool with current NFL teams, live weekly opponents, injury tags, bye weeks, and defense-vs-position ranks ship with the app. The current week and weekly matchups refresh from ESPN’s public scoreboard when available and fall back to the bundled schedule only if that feed cannot be reached. Injury badges refresh from ESPN’s public feed when available and fall back to the bundled snapshot.
 
 ## Hosting
 

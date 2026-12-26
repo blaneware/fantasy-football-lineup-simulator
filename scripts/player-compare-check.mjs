@@ -20,7 +20,9 @@ try {
   const share = await server.ssrLoadModule('/src/lib/compareShare.ts')
   const statLine = await server.ssrLoadModule('/src/lib/statLine.ts')
 
-  assert(persist.DEFAULT_WEEK === 16, `Default week should be 16, got ${persist.DEFAULT_WEEK}`)
+  assert(typeof persist.defaultWeek === 'function', 'Default week should be resolved dynamically')
+  const resolvedDefaultWeek = persist.defaultWeek()
+  assert(resolvedDefaultWeek >= 1 && resolvedDefaultWeek <= 18, `Default week should be a live/fallback NFL week, got ${resolvedDefaultWeek}`)
 
   const ppr = scoring.presetSettings('ppr')
   const half = scoring.presetSettings('half')

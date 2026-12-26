@@ -38,7 +38,8 @@ import {
 import { matchupLabel } from './lib/matchup'
 import { resyncSavedLeague } from './lib/leagueResync'
 import { formatSyncedAt, leagueSyncLabel, loadLeagueSync, type LeagueSyncState } from './lib/leagueSync'
-import { loadState, saveState, shareUrl } from './lib/persist'
+import { hydrateScheduleFromCache, syncLiveNflSchedule } from './lib/nflSchedule'
+import { loadState, saveState, shareUrl, urlHasExplicitWeek } from './lib/persist'
 import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
 import { COMPARE_FROM_RANKINGS_MAX } from './lib/rankings'
@@ -80,7 +81,13 @@ function PosPill({ pos }: { pos: string }) {
 }
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => loadState())
+  const weekPinnedRef = useRef(urlHasExplicitWeek())
+  const [seasonYear, setSeasonYear] = useState(2026)
+  const [scheduleRevision, setScheduleRevision] = useState(0)
+  const [state, setState] = useState<AppState>(() => {
+    hydrateScheduleFromCache()
+    return loadState()
+  })
   const [board, setBoard] = useState<Board>('you')
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -109,7 +116,13 @@ export default function App() {
   const weekStripRef = useRef<HTMLDivElement>(null)
   const shareCanvasRef = useRef<HTMLCanvasElement>(null)
 
-  const projections = useMemo(() => projectPool(state.week, state.scoring), [state.week, state.scoring])
+  const projections = useMemo(
+    () => {
+      void scheduleRevision
+      return projectPool(state.week, state.scoring)
+    },
+    [state.week, state.scoring, scheduleRevision],
+  )
   const slots = useMemo(() => slotInstances(state.slots), [state.slots])
   const activeLineup = board === 'you' ? state.lineup : state.opponent
   const summary = useMemo(
@@ -130,8 +143,27 @@ export default function App() {
   const verdict = sim ? verdictFor(sim.winProb) : null
 
   useEffect(() => {
-    saveState(state)
+    saveState(state, { persistWeek: weekPinnedRef.current })
   }, [state])
+
+  useEffect(() => {
+    let cancelled = false
+    void syncLiveNflSchedule()
+      .then((result) => {
+        if (cancelled) return
+        setSeasonYear(result.seasonYear)
+        setScheduleRevision((value) => value + 1)
+        if (!weekPinnedRef.current) {
+          setState((current) => (current.week === result.currentWeek ? current : { ...current, week: result.currentWeek }))
+        }
+      })
+      .catch(() => {
+        // Static fallback slates stay in place if the live schedule sync fails.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     document.title = `Week ${state.week} Start or Sit — Who Should I Start? | Fantasy Football Lineup Simulator`
@@ -263,7 +295,10 @@ export default function App() {
     return rows
   }, [query, posFilter, sortKey, projections, selectedSlot, slots, liveInjuries])
 
-  const byeTeams = teamsOnBye(state.week)
+  const byeTeams = useMemo(() => {
+    void scheduleRevision
+    return teamsOnBye(state.week)
+  }, [state.week, scheduleRevision])
   const preset = detectPreset(state.slots)
 
   async function copyText(text: string, ok: string) {
@@ -392,7 +427,7 @@ export default function App() {
               <span className="brand-line-1">Fantasy Football</span>
               <span className="brand-line-2">Lineup Simulator</span>
             </strong>
-            <em>2026 · Week {state.week}</em>
+            <em>{seasonYear} · Week {state.week}</em>
           </div>
         </div>
         <button className="go-pro go-pro-mobile" type="button" onClick={() => setProOpen(true)}>Go Pro</button>
@@ -401,7 +436,10 @@ export default function App() {
             <button
               key={week}
               className={week === state.week ? 'week active' : 'week'}
-              onClick={() => update({ week })}
+              onClick={() => {
+                weekPinnedRef.current = true
+                update({ week })
+              }}
             >
               {week}
             </button>
@@ -484,6 +522,7 @@ export default function App() {
           liveInjuries={liveInjuries}
           compareIds={rankCompareIds}
           onToggleCompare={toggleRankCompare}
+          scheduleRevision={scheduleRevision}
         />
       ) : (
       <>
@@ -1002,7 +1041,7 @@ export default function App() {
       <section className="method-strip">
         <div>
           <h2>Trust & methodology</h2>
-          <p className="lede">10,000-trial Monte Carlo · official 2026 18-week schedule · matchup variance model</p>
+          <p className="lede">10,000-trial Monte Carlo · live NFL week and ESPN schedule · matchup variance model</p>
         </div>
         <button className="ghost" onClick={() => setMethodOpen((open) => !open)}>
           {methodOpen ? 'Hide details' : 'How projections work'}
@@ -1011,7 +1050,7 @@ export default function App() {
           <div className="method-pop">
             Each starter is scored from a 2026 stat baseline, then scaled by defense-vs-position rank.
             Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
-            share of 10,000 Monte Carlo trials your lineup wins. Bye weeks follow the official 2026 18-week NFL schedule.
+            share of 10,000 Monte Carlo trials your lineup wins. The simulator opens on the live NFL week and loads that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. The week strip still lets you inspect any other week.
             Injury tags ship from a Week 16 snapshot dated December 24, 2026, then refresh from ESPN’s public injury feed
             with a Sleeper fallback. Out, IR, PUP, and suspended players stay listed so you can see why they are risky.
             Sleeper, ESPN, and Yahoo imports only read roster data you request.
@@ -1022,9 +1061,9 @@ export default function App() {
       )}
 
       <footer>
-        2026 season projection & simulation model. Built-in schedule, player pool, and defense ranks.
+        {seasonYear} season projection & simulation model. Live NFL week and ESPN matchups, with a built-in fallback slate, player pool, and defense ranks.
         League import uses Sleeper’s public API and public ESPN League IDs. Private ESPN and Yahoo leagues use roster paste or a screenshot.
-        Slot counts, scoring, week, and both lineups persist in the URL and local storage. Core simulator is free.
+        Slot counts, scoring, and both lineups persist in the URL and local storage. The week defaults to the live NFL week unless you pick another week or open a shared week link. Core simulator is free.
         {isLiveOffer(monetization.tipJar) && (
           <>
             {' '}

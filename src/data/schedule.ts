@@ -106,7 +106,10 @@ export const GAMES: Game[] = TEAM_IDS.flatMap((team) =>
     .map((slot) => ({ week: slot.week, away: slot.opponent as string, home: team })),
 )
 
-export function matchupFor(team: string, week: number): WeekMatchup {
+const LIVE_WEEKS: Record<number, Record<string, WeekMatchup>> = {}
+let liveScheduleRevision = 0
+
+export function fallbackMatchupFor(team: string, week: number): WeekMatchup {
   const slot = TEAM_WEEKS[team]?.[week - 1]
   if (!slot) {
     return { week, team, opponent: null, home: false, bye: true }
@@ -114,8 +117,34 @@ export function matchupFor(team: string, week: number): WeekMatchup {
   return slot
 }
 
+export function applyLiveWeekSlate(week: number, slate: Record<string, WeekMatchup>): void {
+  LIVE_WEEKS[week] = slate
+  liveScheduleRevision += 1
+}
+
+export function clearLiveSchedule(): void {
+  for (const key of Object.keys(LIVE_WEEKS)) {
+    delete LIVE_WEEKS[Number(key)]
+  }
+  liveScheduleRevision += 1
+}
+
+export function liveScheduleRevisionId(): number {
+  return liveScheduleRevision
+}
+
+export function scheduleSourceFor(week: number): 'live' | 'fallback' {
+  return LIVE_WEEKS[week] ? 'live' : 'fallback'
+}
+
+export function matchupFor(team: string, week: number): WeekMatchup {
+  const live = LIVE_WEEKS[week]?.[team]
+  if (live) return live
+  return fallbackMatchupFor(team, week)
+}
+
 export function teamsOnBye(week: number): string[] {
-  return TEAM_IDS.filter((team) => BYE_WEEKS[team] === week)
+  return TEAM_IDS.filter((team) => matchupFor(team, week).bye)
 }
 
 export function validateSchedule(): string[] {

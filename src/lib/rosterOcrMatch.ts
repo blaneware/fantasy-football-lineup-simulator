@@ -34,26 +34,6 @@ TEAM_ALIASES.set('bucs', 'TB')
 TEAM_ALIASES.set('pats', 'NE')
 
 const DST_BY_ALIAS = new Map<string, Player>()
-for (const player of PLAYERS) {
-  if (player.pos !== 'DST') continue
-  const team = TEAMS[player.team]
-  const aliases = [
-    player.team,
-    player.name,
-    `${player.team} dst`,
-    `${player.team} def`,
-    `${player.team} d st`,
-    team?.name ?? '',
-    team ? `${team.name} dst` : '',
-    team ? `${team.name} d st` : '',
-    team ? `${team.city} ${team.name}` : '',
-    team ? `${team.city} dst` : '',
-  ]
-  for (const alias of aliases) {
-    const key = normalizeName(alias)
-    if (key) DST_BY_ALIAS.set(key, player)
-  }
-}
 
 interface IndexedPlayer {
   player: Player
@@ -72,17 +52,44 @@ function lastNameOf(full: string): { first: string; last: string } {
   return { first: parts[0], last: lastParts.join(' ') }
 }
 
-const INDEX: IndexedPlayer[] = PLAYERS.filter((player) => player.pos !== 'DST').map((player) => {
-  const { first, last } = lastNameOf(player.name)
-  return {
-    player,
-    first,
-    firstInitial: first[0] ?? '',
-    last,
-    lastCompact: last.replace(/\s+/g, ''),
-    full: normalizeName(player.name),
+let INDEX: IndexedPlayer[] = []
+
+export function rebuildOcrIndex(): void {
+  DST_BY_ALIAS.clear()
+  for (const player of PLAYERS) {
+    if (player.pos !== 'DST') continue
+    const team = TEAMS[player.team]
+    const aliases = [
+      player.team,
+      player.name,
+      `${player.team} dst`,
+      `${player.team} def`,
+      `${player.team} d st`,
+      team?.name ?? '',
+      team ? `${team.name} dst` : '',
+      team ? `${team.name} d st` : '',
+      team ? `${team.city} ${team.name}` : '',
+      team ? `${team.city} dst` : '',
+    ]
+    for (const alias of aliases) {
+      const key = normalizeName(alias)
+      if (key) DST_BY_ALIAS.set(key, player)
+    }
   }
-})
+  INDEX = PLAYERS.filter((player) => player.pos !== 'DST').map((player) => {
+    const { first, last } = lastNameOf(player.name)
+    return {
+      player,
+      first,
+      firstInitial: first[0] ?? '',
+      last,
+      lastCompact: last.replace(/\s+/g, ''),
+      full: normalizeName(player.name),
+    }
+  })
+}
+
+rebuildOcrIndex()
 
 export function hintTeam(token: string): string | null {
   const key = normalizeName(token)
@@ -132,12 +139,24 @@ function applyHints(candidates: IndexedPlayer[], hints: OcrMatchHints): IndexedP
   return next
 }
 
-function uniqueOrAmbiguous(candidates: IndexedPlayer[], confidence: number): OcrNameMatch {
+function usageScore(player: Player): number {
+  const stats = player.stats
+  return stats.rushYds + stats.recYds + stats.rec * 8 + stats.passYds * 0.04 + stats.rushTD * 12 + stats.recTD * 12
+}
+
+function uniqueOrAmbiguous(candidates: IndexedPlayer[], confidence: number, hints: OcrMatchHints = {}): OcrNameMatch {
   const players = candidates.map((row) => row.player)
   if (players.length === 1) {
     return { player: players[0], confidence, candidates: players, ambiguous: false }
   }
   if (players.length > 1) {
+    const ranked = [...candidates].sort((a, b) => usageScore(b.player) - usageScore(a.player))
+    const top = usageScore(ranked[0].player)
+    const next = usageScore(ranked[1].player)
+    const hinted = Boolean(hints.team || hints.pos)
+    if ((hinted || players.length === 2) && top > 0 && top >= next * 1.35) {
+      return { player: ranked[0].player, confidence: Math.min(confidence, 0.86), candidates: players, ambiguous: false }
+    }
     return { player: null, confidence: 0, candidates: players, ambiguous: true }
   }
   return { player: null, confidence: 0, candidates: [], ambiguous: false }
@@ -200,7 +219,7 @@ export function matchOcrName(rawName: string, hints: OcrMatchHints = {}): OcrNam
   if (!key || key.length <= 2) return { player: null, confidence: 0, candidates: [], ambiguous: false }
 
   const exact = INDEX.filter((row) => row.full === key)
-  if (exact.length > 0) return uniqueOrAmbiguous(applyHints(exact, hints), 0.99)
+  if (exact.length > 0) return uniqueOrAmbiguous(applyHints(exact, hints), 0.99, hints)
 
   const abbreviated = parseAbbreviated(raw)
   if (abbreviated?.last) {
@@ -208,14 +227,14 @@ export function matchOcrName(rawName: string, hints: OcrMatchHints = {}): OcrNam
     if (hits.length > 0) {
       const hinted = applyHints(hits, hints)
       const confidence = abbreviated.truncated ? 0.78 : hinted.length === 1 && hits.length > 1 ? 0.9 : 0.93
-      return uniqueOrAmbiguous(hinted, confidence)
+      return uniqueOrAmbiguous(hinted, confidence, hints)
     }
   }
 
   const lastOnly = lastNameOf(raw)
   if (!raw.includes(' ') && lastOnly.last.length >= 5) {
     const hits = INDEX.filter((row) => lastNameMatches(row, lastOnly.last, false))
-    if (hits.length > 0) return uniqueOrAmbiguous(applyHints(hits, hints), 0.8)
+    if (hits.length > 0) return uniqueOrAmbiguous(applyHints(hits, hints), 0.8, hints)
   }
 
   if (key.length >= 6) {
@@ -225,7 +244,7 @@ export function matchOcrName(rawName: string, hints: OcrMatchHints = {}): OcrNam
       if (Math.abs(row.full.length - key.length) > maxDistance) return false
       return editDistance(row.full, key) <= maxDistance
     })
-    if (fuzzy.length > 0) return uniqueOrAmbiguous(applyHints(fuzzy, hints), 0.74)
+    if (fuzzy.length > 0) return uniqueOrAmbiguous(applyHints(fuzzy, hints), 0.74, hints)
   }
 
   const compact = key.replace(/\s+/g, '')
@@ -235,7 +254,7 @@ export function matchOcrName(rawName: string, hints: OcrMatchHints = {}): OcrNam
       const maxDistance = target.length >= 12 ? 2 : 1
       return Math.abs(target.length - compact.length) <= maxDistance && editDistance(target, compact) <= maxDistance
     })
-    if (compactHits.length > 0) return uniqueOrAmbiguous(applyHints(compactHits, hints), 0.72)
+    if (compactHits.length > 0) return uniqueOrAmbiguous(applyHints(compactHits, hints), 0.72, hints)
 
     const suffixHits = INDEX.filter((row) => {
       if (row.lastCompact.length < 6) return false
@@ -247,7 +266,7 @@ export function matchOcrName(rawName: string, hints: OcrMatchHints = {}): OcrNam
       }
       return false
     })
-    if (suffixHits.length > 0) return uniqueOrAmbiguous(applyHints(suffixHits, hints), 0.7)
+    if (suffixHits.length > 0) return uniqueOrAmbiguous(applyHints(suffixHits, hints), 0.7, hints)
   }
 
   return { player: null, confidence: 0, candidates: [], ambiguous: false }

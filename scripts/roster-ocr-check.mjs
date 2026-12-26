@@ -66,6 +66,12 @@ assert(!abbrevNames.includes('Keenan Allen'), 'J. Allen must not match Keenan Al
 
 const allen = match.matchOcrName('J. Allen', { pos: 'QB', team: 'BUF' })
 assert(allen.player?.name === 'Josh Allen', 'J. Allen + QB/BUF should be Josh Allen')
+const bijanAbbrev = match.matchOcrName('B. Robinson', { pos: 'RB', team: 'ATL' })
+assert(bijanAbbrev.player?.name === 'Bijan Robinson', 'B. Robinson + RB/ATL should stay Bijan Robinson')
+const bijanBare = match.matchOcrName('B. Robinson', {})
+assert(bijanBare.player?.name === 'Bijan Robinson', 'Bare B. Robinson should resolve to the featured Falcons RB')
+const brianFull = match.matchOcrName('Brian Robinson Jr.', { pos: 'RB', team: 'ATL' })
+assert(brianFull.player?.name === 'Brian Robinson Jr.', 'Full Brian Robinson Jr. should match the Falcons RB')
 const ambiguous = match.matchOcrName('J. Williams', {})
 assert(ambiguous.ambiguous && ambiguous.candidates.length > 1, 'J. Williams without metadata should stay ambiguous')
 

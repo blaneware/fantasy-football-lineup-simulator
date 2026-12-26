@@ -1,5 +1,6 @@
 import { emptyStats } from '../lib/scoring'
 import type { Player, Position, StatLine, Volatility } from '../lib/types'
+import { EXTRA_PLAYERS } from './playersExtra'
 
 const SIGMA: Record<Volatility, number> = {
   steady: 0.24,
@@ -419,6 +420,7 @@ export const PLAYERS: Player[] = [
   te('Michael Mayer', 'LV', 3.1, 34, 0.12, 'balanced'),
   wr('Laquon Treadwell', 'IND', 2.3, 37, 0.18, 0, 'volatile'),
   wr('Makai Lemon', 'PHI', 3.1, 35, 0.07, 0, 'volatile'),
+  ...EXTRA_PLAYERS,
 ]
 
 const seen = new Set<string>()
@@ -429,9 +431,33 @@ for (const player of PLAYERS) {
   seen.add(player.id)
 }
 
+let catalogRevision = 0
+const BY_ID = new Map(PLAYERS.map((player) => [player.id, player]))
+
+export function playerCount(): number {
+  return PLAYERS.length
+}
+
+export function skillCount(): number {
+  return PLAYERS.filter((player) => player.pos !== 'K' && player.pos !== 'DST').length
+}
+
 export const PLAYER_COUNT = PLAYERS.length
 export const SKILL_COUNT = PLAYERS.filter((player) => player.pos !== 'K' && player.pos !== 'DST').length
 
+export function playerCatalogRevision(): number {
+  return catalogRevision
+}
+
+export function bumpPlayerCatalog(): void {
+  catalogRevision += 1
+}
+
+export function reindexPlayers(): void {
+  BY_ID.clear()
+  for (const player of PLAYERS) BY_ID.set(player.id, player)
+}
+
 export function playerById(id: string): Player | undefined {
-  return PLAYERS.find((player) => player.id === id)
+  return BY_ID.get(id)
 }

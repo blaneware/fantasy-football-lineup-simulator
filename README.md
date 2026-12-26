@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-The core simulator is free and needs no login. A 302-player pool with current NFL teams, live weekly opponents, injury tags, bye weeks, and defense-vs-position ranks ship with the app. The current week and weekly matchups refresh from ESPN’s public scoreboard when available and fall back to the bundled schedule only if that feed cannot be reached. Injury badges refresh from ESPN’s public feed when available and fall back to the bundled snapshot.
+The core simulator is free and needs no login. A 500-player 2026 pool with current NFL teams, live weekly opponents, injury tags, bye weeks, and defense-vs-position ranks ships with the app. On load, the browser refreshes teams and headshot IDs from Sleeper’s public player catalog, injury badges from ESPN and Sleeper, and the current week plus matchups from ESPN’s public scoreboard. If a live feed cannot be reached, the bundled snapshot stays in place. Rebuild the snapshot with `npm run refresh-players`.
 
 ## Hosting
 

@@ -11,7 +11,7 @@ import { SponsorModal } from './components/SponsorModal'
 import { SupportPopup } from './components/SupportPopup'
 import { TnfBanner } from './components/TnfBanner'
 import { isLiveOffer, monetization } from './config/monetization'
-import { PLAYER_COUNT, PLAYERS, SKILL_COUNT, playerById } from './data/players'
+import { PLAYERS, playerById, playerCatalogRevision, playerCount, skillCount } from './data/players'
 import { teamsOnBye } from './data/schedule'
 import { teamLabel } from './data/teams'
 import { loadEmailSignup, submitEmailSignup } from './lib/emailCapture'
@@ -39,6 +39,7 @@ import { matchupLabel } from './lib/matchup'
 import { resyncSavedLeague } from './lib/leagueResync'
 import { formatSyncedAt, leagueSyncLabel, loadLeagueSync, type LeagueSyncState } from './lib/leagueSync'
 import { hydrateScheduleFromCache, syncLiveNflSchedule } from './lib/nflSchedule'
+import { hydratePlayerCatalogFromCache, syncPlayerCatalog } from './lib/playerCatalog'
 import { loadState, saveState, shareUrl, urlHasExplicitWeek } from './lib/persist'
 import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
@@ -84,6 +85,10 @@ export default function App() {
   const weekPinnedRef = useRef(urlHasExplicitWeek())
   const [seasonYear, setSeasonYear] = useState(2026)
   const [scheduleRevision, setScheduleRevision] = useState(0)
+  const [catalogRevision, setCatalogRevision] = useState(() => {
+    hydratePlayerCatalogFromCache()
+    return playerCatalogRevision()
+  })
   const [state, setState] = useState<AppState>(() => {
     hydrateScheduleFromCache()
     return loadState()
@@ -119,9 +124,10 @@ export default function App() {
   const projections = useMemo(
     () => {
       void scheduleRevision
+      void catalogRevision
       return projectPool(state.week, state.scoring)
     },
-    [state.week, state.scoring, scheduleRevision],
+    [state.week, state.scoring, scheduleRevision, catalogRevision],
   )
   const slots = useMemo(() => slotInstances(state.slots), [state.slots])
   const activeLineup = board === 'you' ? state.lineup : state.opponent
@@ -171,12 +177,22 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
-    void refreshInjuries()
+    void syncPlayerCatalog()
+      .then(() => {
+        if (!cancelled) setCatalogRevision(playerCatalogRevision())
+        return refreshInjuries()
+      })
       .then((records) => {
         if (!cancelled) setLiveInjuries(records)
       })
       .catch(() => {
-        // Snapshot tags stay on screen if the live injury refresh fails.
+        void refreshInjuries()
+          .then((records) => {
+            if (!cancelled) setLiveInjuries(records)
+          })
+          .catch(() => {
+            // Snapshot tags stay on screen if the live injury refresh fails.
+          })
       })
     return () => {
       cancelled = true
@@ -260,14 +276,16 @@ export default function App() {
   }
 
   const unavailableIds = useMemo(() => {
+    void catalogRevision
     const ids = new Set<string>()
     for (const player of PLAYERS) {
       if (isUnavailable(injuryFor(player.id, liveInjuries).status)) ids.add(player.id)
     }
     return ids
-  }, [liveInjuries])
+  }, [liveInjuries, catalogRevision])
 
   const filteredPlayers = useMemo(() => {
+    void catalogRevision
     const selected = selectedSlot ? slots.find((slot) => slot.id === selectedSlot) : null
     const needle = query.trim().toLowerCase()
     const rows = PLAYERS.filter((player) => {
@@ -293,7 +311,7 @@ export default function App() {
       return pb.points - pa.points
     })
     return rows
-  }, [query, posFilter, sortKey, projections, selectedSlot, slots, liveInjuries])
+  }, [query, posFilter, sortKey, projections, selectedSlot, slots, liveInjuries, catalogRevision])
 
   const byeTeams = useMemo(() => {
     void scheduleRevision
@@ -513,6 +531,7 @@ export default function App() {
             liveInjuries={liveInjuries}
             unavailableIds={unavailableIds}
             presetIds={comparePresetIds}
+            catalogRevision={catalogRevision}
           />
         </div>
       ) : simMode === 'rankings' ? (
@@ -523,6 +542,7 @@ export default function App() {
           compareIds={rankCompareIds}
           onToggleCompare={toggleRankCompare}
           scheduleRevision={scheduleRevision}
+          catalogRevision={catalogRevision}
         />
       ) : (
       <>
@@ -561,7 +581,7 @@ export default function App() {
           <h1>Build any lineup. See the week before it happens.</h1>
           <p className="lede">
             Who should I start? Use start or sit compares or a full lineup simulation.
-            {' '}{PLAYER_COUNT} real 2026 players, current injury tags, official byes, and defense-vs-position ranks.
+            {' '}{playerCount()} real 2026 players, current injury tags, official byes, and defense-vs-position ranks.
             {byeTeams.length > 0 ? ` On bye: ${byeTeams.join(', ')}.` : ' Every team plays this week.'}
             {' '}No login required.
           </p>
@@ -722,7 +742,7 @@ export default function App() {
           <div className="panel-head">
             <div>
               <h2>Player pool</h2>
-              <p>Week {state.week} · {filteredPlayers.length} shown · {SKILL_COUNT} skill players</p>
+              <p>Week {state.week} · {filteredPlayers.length} shown · {skillCount()} skill players</p>
             </div>
             <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
               <option value="proj">Projected pts</option>

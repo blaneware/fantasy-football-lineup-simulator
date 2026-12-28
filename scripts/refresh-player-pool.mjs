@@ -229,7 +229,7 @@ async function main() {
 
   const [sleeper, projections, injuries, espnIds] = await Promise.all([
     fetchJson('https://api.sleeper.app/v1/players/nfl'),
-    fetchJson('https://api.sleeper.app/projections/nfl/2026/16?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K'),
+    fetchJson('https://api.sleeper.app/projections/nfl/2026/17?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K'),
     fetchJson('https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'),
     loadEspnRosters(),
   ])
@@ -363,7 +363,10 @@ ${photoLines.join('\n')}
     for (const item of teamBlock.injuries ?? []) {
       const athlete = item.athlete
       const status = injuryStatus(item.status)
-      if (!athlete?.displayName || !status) continue
+      const bodyPart = item.details?.type || item.details?.detail
+      const note = item.shortComment || item.longComment
+      const gameDay = status === 'O' && /coach'?s decision/i.test(`${bodyPart ?? ''} ${note ?? ''}`)
+      if (!athlete?.displayName || !status || gameDay) continue
       const local = playersByNorm.get(normalizeName(athlete.displayName))
       if (!local) continue
       snapshot[local.id] = {
@@ -413,9 +416,9 @@ ${photoLines.join('\n')}
 
   const injurySource = `import type { InjuryRecord } from '../lib/types'
 
-/** Week 16 snapshot as of December 26, 2026. Live refresh can replace these tags. */
-export const INJURY_SNAPSHOT_AS_OF = '2026-12-26'
-export const INJURY_SNAPSHOT_LABEL = 'Week 16 · December 26, 2026'
+/** Week 17 snapshot as of December 28, 2026. Live refresh can replace these tags. */
+export const INJURY_SNAPSHOT_AS_OF = '2026-12-28'
+export const INJURY_SNAPSHOT_LABEL = 'Week 17 · December 28, 2026'
 
 export const INJURY_SNAPSHOT: Record<string, InjuryRecord> = {
 ${injuryEntries.join('\n')}

@@ -375,7 +375,7 @@ export const PLAYERS: Player[] = [
   dst('DAL', 'Cowboys', 2.0, 0.66, 0.52, 0.08, 23.5),
   dst('TEN', 'Titans', 1.8, 0.58, 0.48, 0.06, 24.6),
 
-  // Week 16 2026 additions: remaining starting kickers plus fantasy-relevant depth.
+  // Week 17 2026 additions: remaining starting kickers plus fantasy-relevant depth.
   k('Charlie Smyth', 'NO', 0.81, 0.54, 0.27, 2.85),
   k('Ryan Fitzgerald', 'CAR', 0.8, 0.46, 0.29, 2.45),
   k('Joey Slye', 'TEN', 0.84, 0.42, 0.3, 2.31),

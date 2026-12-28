@@ -1036,7 +1036,7 @@ export default function App() {
       <section className="email-bar">
         <div>
           <p className="eyebrow">Free playoff cheat sheet</p>
-          <h2>Get the free Week 16/17 Playoff Start/Sit Cheat Sheet</h2>
+          <h2>Get the free Week 17/18 Playoff Start/Sit Cheat Sheet</h2>
           <p className="lede">
             Plus 2027 draft-season updates. The core simulator stays 100% free and fast — no login required.
           </p>
@@ -1071,7 +1071,7 @@ export default function App() {
             Each starter is scored from a 2026 stat baseline, then scaled by defense-vs-position rank.
             Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
             share of 10,000 Monte Carlo trials your lineup wins. The simulator opens on the live NFL week and loads that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. The week strip still lets you inspect any other week.
-            Injury tags ship from a Week 16 snapshot dated December 24, 2026, then refresh from ESPN’s public injury feed
+            Injury tags ship from a Week 17 snapshot dated December 28, 2026, then refresh from ESPN’s public injury feed
             with a Sleeper fallback. Out, IR, PUP, and suspended players stay listed so you can see why they are risky.
             Sleeper, ESPN, and Yahoo imports only read roster data you request.
           </div>

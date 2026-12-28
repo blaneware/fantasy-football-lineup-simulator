@@ -1,13 +1,13 @@
 import { monetization } from '../config/monetization'
 import { DEFAULT_SLOTS, decodeLineup, decodeSlots, emptyLineup, encodeLineup, encodeSlots, remapLineup } from './lineup'
-import { cachedCurrentWeek, clampRegularWeek, fallbackCurrentWeek } from './nflSchedule'
+import { clampRegularWeek, hubCurrentWeek } from './nflSchedule'
 import { presetSettings } from './scoring'
 import type { AppState, ScoringSettings } from './types'
 
 const STORAGE_KEY = 'lineup-lab-2026-v1'
 
 export function defaultWeek(): number {
-  return cachedCurrentWeek() ?? fallbackCurrentWeek()
+  return hubCurrentWeek()
 }
 
 export function clampWeek(value: number): number {

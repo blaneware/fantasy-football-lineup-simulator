@@ -85,7 +85,7 @@ export const monetization = {
     priceLabel: '$7',
     title: 'Custom Playoff Start/Sit Breakdown',
     description:
-      '10,000-sim deep dive on your Week 16/17 matchup, with start/sit calls before Thursday Night Football lock. The weekly simulator stays free.',
+      '10,000-sim deep dive on your Week 17/18 matchup, with start/sit calls before Thursday Night Football lock. The weekly simulator stays free.',
     cta: 'Get the $7 breakdown before TNF lock',
     postSimCta: '$7 Custom Playoff Breakdown: get my start/sit calls before TNF lock',
   },
@@ -110,10 +110,10 @@ export const monetization = {
   tnfBanner: {
     enabled: true,
     url: PLAYOFF_BREAKDOWN_URL,
-    storageKey: 'ffls-tnf-banner-v1',
-    hideAfter: '2026-12-25T04:15:00.000Z',
-    text: 'TNF Eagles vs Texans is tomorrow — get a $7 same-day start/sit breakdown before lock',
-    textGameDay: 'TNF Eagles vs Texans is tonight — get a $7 same-day start/sit breakdown before lock',
+    storageKey: 'ffls-tnf-banner-week17-v1',
+    hideAfter: '2027-01-01T04:15:00.000Z',
+    text: 'TNF Ravens vs Bengals is Thursday — get a $7 same-day start/sit breakdown before lock',
+    textGameDay: 'TNF Ravens vs Bengals is tonight — get a $7 same-day start/sit breakdown before lock',
     cta: 'Get the $7 breakdown',
   },
   partner: {

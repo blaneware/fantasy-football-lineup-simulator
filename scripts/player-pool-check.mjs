@@ -38,6 +38,8 @@ try {
   schedule.clearLiveSchedule()
   const week16 = matchup.matchupSummary(projections.projectPlayer(robinson, 16, ppr))
   assert(week16.opponent === 'TB' && week16.home === true, `Brian Robinson Jr. Week 16 should be vs TB, got ${week16.label}`)
+  const week17 = matchup.matchupSummary(projections.projectPlayer(robinson, 17, ppr))
+  assert(week17.opponent === 'NO' && week17.home === true, `Brian Robinson Jr. Week 17 should be vs NO, got ${week17.label}`)
 
   const found = names.matchPlayer('Brian Robinson Jr.', 'ATL', 'RB')
   assert(found?.id === robinson.id, 'Name match should find Brian Robinson Jr.')
@@ -65,9 +67,13 @@ try {
 
   const kyle = players.PLAYERS.find((player) => player.name === 'Kyle Williams' && player.team === 'NE' && player.pos === 'WR')
   assert(kyle, 'Kyle Williams NE WR should be in the bundled pool')
-  const goodson = snapshot.INJURY_SNAPSHOT['tyler-goodson-dal']
-  assert(goodson?.status === 'IR', 'Tyler Goodson snapshot status should stay IR')
-  assert(!/questionable/i.test(goodson?.note ?? ''), `Tyler Goodson IR note should not say questionable, got ${goodson?.note}`)
+  const lamar = snapshot.INJURY_SNAPSHOT['lamar-jackson-bal']
+  assert(lamar?.status === 'IR', 'Lamar Jackson snapshot status should stay IR')
+  assert(!/questionable/i.test(lamar?.note ?? ''), `Lamar Jackson IR note should not say questionable, got ${lamar?.note}`)
+  assert(!snapshot.INJURY_SNAPSHOT['tyler-goodson-dal'], 'Tyler Goodson should be active in the Week 17 snapshot')
+  assert(!snapshot.INJURY_SNAPSHOT['kaleb-johnson-gb'], 'Week 16 coach-decision inactives should clear for Week 17')
+  assert(snapshot.INJURY_SNAPSHOT['ceedee-lamb-dal']?.status === 'Q', 'CeeDee Lamb should be questionable after the Week 16 concussion')
+  assert(snapshot.INJURY_SNAPSHOT['isaac-guerendo-sf']?.status === 'PUP', 'Isaac Guerendo should stay on PUP')
 
   const espnKyle = injuries.parseEspnInjuries({
     injuries: [{

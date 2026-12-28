@@ -3,7 +3,7 @@ import { bumpPlayerCatalog, PLAYERS, reindexPlayers } from '../data/players'
 import { TEAM_IDS } from '../data/teams'
 import { emptyStats } from './scoring'
 import { rebuildNameIndex } from './names'
-import { cachedCurrentWeek, fallbackCurrentWeek } from './nflSchedule'
+import { hubCurrentWeek } from './nflSchedule'
 import { rebuildOcrIndex } from './rosterOcrMatch'
 import type { Player, Position, StatLine, Volatility } from './types'
 
@@ -349,7 +349,7 @@ export async function syncPlayerCatalog(): Promise<{ updated: boolean; added: nu
   }
 
   const updated = applyTeamAndPhotoUpdates(teams, photos)
-  const week = cachedCurrentWeek() ?? fallbackCurrentWeek()
+  const week = hubCurrentWeek()
   let projections = new Map<string, Record<string, number>>()
   try {
     projections = await loadWeekProjections(week)

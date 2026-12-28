@@ -6,13 +6,13 @@ import { loadSleeperCatalog } from './playerCatalog'
 import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
-const CACHE_KEY = 'ffls-injuries-v6'
+const CACHE_KEY = 'ffls-injuries-v7'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
   status: 'ACT',
   source: 'snapshot',
-  updatedAt: '2026-12-24T16:27:26Z',
+  updatedAt: '2026-12-28T17:00:00Z',
 }
 
 const NAME_ALIASES: Record<string, string> = {
@@ -83,8 +83,21 @@ function mapStatus(raw: string | null | undefined): InjuryStatus | null {
   if (value === 'ir' || value === 'injured reserve') return 'IR'
   if (value === 'pup' || value === 'physically unable to perform') return 'PUP'
   if (value === 'sus' || value === 'suspension' || value === 'suspended') return 'SUS'
+  if (value === 'nfi' || value === 'non football injury' || value === 'non-football injury') return 'IR'
   if (value === 'active' || value === 'act') return 'ACT'
   return null
+}
+
+export function isGameDayInactive(
+  status: InjuryStatus | null | undefined,
+  bodyPart?: string | null,
+  note?: string | null,
+): boolean {
+  if (status !== 'O' && status !== 'Q' && status !== 'D') return false
+  const body = String(bodyPart ?? '').toLowerCase()
+  const text = String(note ?? '').toLowerCase()
+  if (body.includes("coach's decision") || body.includes('coach decision')) return true
+  return /\bcoach'?s decision\b/.test(text) && /\binactive\b/.test(text)
 }
 
 function clipNote(value: string | null | undefined): string | undefined {
@@ -325,6 +338,8 @@ export function mergeLiveInjuries(
         : sleeperRoster === 'IR' || sleeperRoster === 'PUP' || sleeperRoster === 'SUS'
           ? sleeperRoster
           : null
+    const espnGameDay = isGameDayInactive(espnStatus, espn?.bodyPart, espn?.note)
+    const sleeperGameDay = isGameDayInactive(sleeperInj, sleeper?.bodyPart, sleeper?.note)
     const snapshot = INJURY_SNAPSHOT[player.id]
     const snapshotReserve =
       snapshot?.status === 'IR' || snapshot?.status === 'PUP' || snapshot?.status === 'SUS'
@@ -333,7 +348,25 @@ export function mergeLiveInjuries(
 
     let next: InjuryRecord | null = snapshot ?? null
 
-    if (espnStatus === 'Q' || espnStatus === 'D' || espnStatus === 'O' || espnStatus === 'IR') {
+    if (espnStatus === 'ACT' || espnGameDay) {
+      next = sleeperReserve && espnStatus !== 'ACT'
+        ? {
+            status: sleeperReserve,
+            source: 'sleeper',
+            updatedAt: new Date().toISOString(),
+            ...(sleeper?.bodyPart || espn?.bodyPart ? { bodyPart: sleeper?.bodyPart || espn?.bodyPart } : {}),
+            ...(alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) ? { note: alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) } : {}),
+          }
+        : null
+    } else if (sleeperReserve) {
+      next = {
+        status: sleeperReserve,
+        source: 'sleeper',
+        updatedAt: new Date().toISOString(),
+        ...(sleeper?.bodyPart || espn?.bodyPart ? { bodyPart: sleeper?.bodyPart || espn?.bodyPart } : {}),
+        ...(alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) ? { note: alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) } : {}),
+      }
+    } else if ((espnStatus === 'Q' || espnStatus === 'D' || espnStatus === 'O' || espnStatus === 'IR') && !espnGameDay) {
       next = {
         status: espnStatus,
         source: 'espn',
@@ -341,19 +374,9 @@ export function mergeLiveInjuries(
         ...(espn?.bodyPart || sleeper?.bodyPart ? { bodyPart: espn?.bodyPart || sleeper?.bodyPart } : {}),
         ...(alignedInjuryNote(espnStatus, espn?.note || sleeper?.note) ? { note: alignedInjuryNote(espnStatus, espn?.note || sleeper?.note) } : {}),
       }
-    } else if (espnStatus === 'ACT') {
-      next = null
-    } else if (sleeperReserve) {
-      next = {
-        status: sleeperReserve,
-        source: 'sleeper',
-        updatedAt: new Date().toISOString(),
-        ...(sleeper?.bodyPart ? { bodyPart: sleeper.bodyPart } : {}),
-        ...(alignedInjuryNote(sleeperReserve, sleeper?.note) ? { note: alignedInjuryNote(sleeperReserve, sleeper?.note) } : {}),
-      }
     } else if (!espnRows && snapshot) {
       next = snapshot
-    } else if (!espnRows && (sleeperInj === 'Q' || sleeperInj === 'D' || sleeperInj === 'O')) {
+    } else if (!espnRows && (sleeperInj === 'Q' || sleeperInj === 'D' || sleeperInj === 'O') && !sleeperGameDay) {
       next = {
         status: sleeperInj,
         source: 'sleeper',

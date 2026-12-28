@@ -26,7 +26,12 @@ try {
   assert(nfl.clampRegularWeek(16) === 16, 'Week 16 should stay 16')
   assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-26T17:00:00.000Z')) === 16, 'Dec 26 2026 fallback week should be 16')
   assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-22T17:00:00.000Z')) === 15, 'Dec 22 2026 fallback week should be 15')
+  assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-28T17:00:00.000Z')) === 17, 'Dec 28 2026 fallback week should be 17')
   assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-31T17:00:00.000Z')) === 17, 'Dec 31 2026 fallback week should be 17')
+  assert(nfl.applyHubWeekFloor(16, 2026) === 17, '2026 hub floor should open Week 16 ESPN state on Week 17')
+  assert(nfl.applyHubWeekFloor(17, 2026) === 17, 'Week 17 should stay 17')
+  assert(nfl.applyHubWeekFloor(18, 2026) === 18, 'Week 18 should stay 18')
+  assert(nfl.applyHubWeekFloor(1, 2027) === 1, 'Later seasons should ignore the 2026 Week 17 floor')
 
   const currentPayload = {
     week: { number: 16 },
@@ -113,6 +118,8 @@ try {
   })
   const liveWeek = nfl.currentWeekFromScoreboard(liveCurrent)
   assert(liveWeek >= 1 && liveWeek <= 18, `Live current week out of range: ${liveWeek}`)
+  const hubWeek = nfl.applyHubWeekFloor(liveWeek, liveCurrent.season?.year ?? 2026)
+  assert(hubWeek >= 17, `Hub current week should be at least 17 after the Week 17 rollover, got ${hubWeek}`)
   const liveParsed = nfl.parseEspnScoreboard(liveCurrent, liveWeek)
   assert(liveParsed && liveParsed.games.length >= 13, 'Live ESPN scoreboard should return the current week slate')
   const liveCurrentSlate = nfl.slateFromGames(liveParsed.week, liveParsed.games)
@@ -162,7 +169,32 @@ try {
     }
   }
 
-  console.log(`schedule sync checks passed; live current week is ${liveWeek}`)
+  const liveWeek17 = await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&week=17').then((response) => {
+    if (!response.ok) throw new Error(`Live ESPN Week 17 scoreboard failed (${response.status})`)
+    return response.json()
+  })
+  const parsedWeek17 = nfl.parseEspnScoreboard(liveWeek17, 17)
+  const espnWeek17 = nfl.slateFromGames(17, parsedWeek17.games)
+  assert(espnWeek17, 'Live ESPN Week 17 should produce a complete slate')
+  const expectedWeek17 = {
+    CIN: ['BAL', true],
+    JAX: ['WAS', true],
+    LAC: ['KC', true],
+    ATL: ['NO', true],
+    DAL: ['NYG', true],
+    CHI: ['DET', true],
+    SF: ['PHI', true],
+    NE: ['DEN', true],
+    GB: ['HOU', true],
+  }
+  for (const [team, [opponent, home]] of Object.entries(expectedWeek17)) {
+    const slot = espnWeek17[team]
+    assert(slot.opponent === opponent && slot.home === home, `ESPN Week 17 ${team} expected ${home ? 'vs' : '@'} ${opponent}, got ${slot.home ? 'vs' : '@'} ${slot.opponent}`)
+    const fallback = schedule.fallbackMatchupFor(team, 17)
+    assert(fallback.opponent === opponent && fallback.home === home, `Fallback Week 17 ${team} drifted from ESPN`)
+  }
+
+  console.log(`schedule sync checks passed; ESPN week ${liveWeek}, hub week ${hubWeek}`)
 } finally {
   await server.close()
 }

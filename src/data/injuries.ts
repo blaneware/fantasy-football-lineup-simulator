@@ -68,6 +68,7 @@ export const INJURY_SNAPSHOT: Record<string, InjuryRecord> = {
   'lequint-allen-jr-jax': { status: 'O', source: 'espn', updatedAt: "2026-12-27T23:52Z", bodyPart: "Shoulder" },
   'malik-davis-dal': { status: 'IR', source: 'sleeper', updatedAt: "2026-12-28T17:00:00.000Z", bodyPart: "Hip", note: "Surgery" },
   'malik-washington-mia': { status: 'IR', source: 'sleeper', updatedAt: "2026-12-28T17:00:00.000Z", bodyPart: "Knee - ACL", note: "Surgery" },
+  'malik-willis-mia': { status: 'IR', source: 'snapshot', updatedAt: "2026-12-28T21:55:00.000Z", bodyPart: "Core", note: "Willis will have core muscle surgery and miss the remainder of the 2026 season, Ian Rapoport of NFL Network reports. Kyle McCord is next in line at quarterback." },
   'mason-rudolph-pit': { status: 'O', source: 'espn', updatedAt: "2026-12-27T16:40Z", bodyPart: "Hamstring" },
   'mason-tipton-no': { status: 'PUP', source: 'sleeper', updatedAt: "2026-12-28T17:00:00.000Z", bodyPart: "Groin" },
   'matthew-caldwell-lar': { status: 'IR', source: 'sleeper', updatedAt: "2026-12-28T17:00:00.000Z", bodyPart: "Undisclosed" },

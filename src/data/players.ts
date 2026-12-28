@@ -132,6 +132,7 @@ export const PLAYERS: Player[] = [
   qb('Baker Mayfield', 'TB', 256, 1.7, 0.68, 14, 0.12, 'balanced'),
   qb('Tyler Shough', 'NO', 240, 1.46, 0.74, 14, 0.08, 'volatile'),
   qb('Malik Willis', 'MIA', 198, 1.12, 0.7, 36, 0.24, 'volatile'),
+  qb('Kyle McCord', 'MIA', 168, 0.78, 0.62, 9, 0.06, 'balanced'),
   qb('Sam Darnold', 'SEA', 234, 1.48, 0.66, 10, 0.06, 'balanced'),
   qb('C.J. Stroud', 'HOU', 246, 1.44, 0.58, 12, 0.06, 'steady'),
   qb('Daniel Jones', 'ATL', 214, 1.18, 0.72, 18, 0.1, 'balanced'),

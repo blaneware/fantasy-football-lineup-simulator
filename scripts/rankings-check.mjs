@@ -91,6 +91,45 @@ try {
     shown.some((row) => rankings.isHiddenInjury(injuryStatus(row.player.id), true)),
     'Turning Hide OUT / IR off should restore injured players',
   )
+  const willisHidden = rankings.buildRankRows({
+    week: 17,
+    scoring: ppr,
+    horizon: 'week',
+    filter: 'QB',
+    query: 'malik willis',
+    hideOutIr: true,
+    sortKey: 'proj',
+    sortDir: 'desc',
+    injuryStatus,
+    teamName: teams.teamLabel,
+  })
+  const willisShown = rankings.buildRankRows({
+    week: 17,
+    scoring: ppr,
+    horizon: 'ros',
+    filter: 'QB',
+    query: 'malik willis',
+    hideOutIr: false,
+    sortKey: 'proj',
+    sortDir: 'desc',
+    injuryStatus,
+    teamName: teams.teamLabel,
+  })
+  assert(willisHidden.length === 0, 'Hide OUT / IR should drop Malik Willis from Week 17 rankings')
+  assert(willisShown.some((row) => row.player.name === 'Malik Willis'), 'Turning Hide OUT / IR off should still list Willis as IR')
+  const mccordRows = rankings.buildRankRows({
+    week: 17,
+    scoring: ppr,
+    horizon: 'week',
+    filter: 'QB',
+    query: 'kyle mccord',
+    hideOutIr: true,
+    sortKey: 'proj',
+    sortDir: 'desc',
+    injuryStatus,
+    teamName: teams.teamLabel,
+  })
+  assert(mccordRows.some((row) => row.player.name === 'Kyle McCord' && row.player.team === 'MIA'), 'Kyle McCord should appear in Week 17 QB rankings')
 
   const flex = rankings.buildRankRows({
     week: 16,

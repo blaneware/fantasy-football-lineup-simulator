@@ -23,6 +23,7 @@ try {
   const tePremium = { ...ppr, tePremium: true }
 
   assert(rankings.remainingWeeks(16).join(',') === '16,17,18', 'Week 16 ROS should cover weeks 16-18')
+  assert(rankings.remainingWeeks(17).join(',') === '17,18', 'Week 17 ROS should cover weeks 17-18')
   assert(rankings.remainingWeeks(18).join(',') === '18', 'Week 18 ROS should be week 18 only')
   assert(rankings.rosHorizonLabel(16) === 'Simulator sum of remaining weeks 16–18', 'ROS label should stay transparent')
   assert(rankings.rosHorizonLabel(18) === 'Week 18 only', 'Week 18 ROS should be labeled cleanly')

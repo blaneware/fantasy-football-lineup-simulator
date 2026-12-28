@@ -1,6 +1,6 @@
 import { isLiveOffer, monetization } from '../config/monetization'
 
-const GAME_DAY_START = Date.parse('2026-12-24T05:00:00.000Z')
+const GAME_DAY_START = Date.parse('2026-12-31T05:00:00.000Z')
 
 export function tnfBannerIsLive(now = Date.now()): boolean {
   if (!isLiveOffer(monetization.tnfBanner)) return false

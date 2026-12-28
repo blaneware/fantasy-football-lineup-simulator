@@ -36,8 +36,8 @@ const FALLBACK_2026_WEEK_WINDOWS: Array<{ week: number; start: string; end: stri
   { week: 13, start: '2026-12-02T08:00:00.000Z', end: '2026-12-09T07:59:00.000Z' },
   { week: 14, start: '2026-12-09T08:00:00.000Z', end: '2026-12-16T07:59:00.000Z' },
   { week: 15, start: '2026-12-16T08:00:00.000Z', end: '2026-12-23T07:59:00.000Z' },
-  { week: 16, start: '2026-12-23T08:00:00.000Z', end: '2026-12-30T07:59:00.000Z' },
-  { week: 17, start: '2026-12-30T08:00:00.000Z', end: '2027-01-06T07:59:00.000Z' },
+  { week: 16, start: '2026-12-23T08:00:00.000Z', end: '2026-12-28T05:59:00.000Z' },
+  { week: 17, start: '2026-12-28T06:00:00.000Z', end: '2027-01-06T07:59:00.000Z' },
   { week: 18, start: '2027-01-06T08:00:00.000Z', end: '2027-01-13T07:59:00.000Z' },
 ]
 
@@ -96,6 +96,16 @@ export function normalizeTeamAbbr(raw: string | null | undefined): string | null
 export function clampRegularWeek(value: number): number {
   if (!Number.isFinite(value)) return 1
   return Math.min(LAST_REGULAR_WEEK, Math.max(1, Math.round(value)))
+}
+
+/** Owner-requested 2026 hub rollover onto Week 17. */
+export const HUB_SEASON_YEAR = 2026
+export const HUB_WEEK_FLOOR = 17
+
+export function applyHubWeekFloor(week: number, seasonYear = HUB_SEASON_YEAR): number {
+  const clamped = clampRegularWeek(week)
+  if (seasonYear === HUB_SEASON_YEAR && clamped < HUB_WEEK_FLOOR) return HUB_WEEK_FLOOR
+  return clamped
 }
 
 export function fallbackCurrentWeek(now = Date.now()): number {
@@ -230,8 +240,12 @@ function applyCachedWeeks(cache: ScheduleCache): number[] {
 export function cachedCurrentWeek(): number | null {
   const cache = readCache()
   if (!cache) return null
-  if (Date.now() - cache.savedAt > CACHE_MS) return cache.currentWeek
-  return clampRegularWeek(cache.currentWeek)
+  if (Date.now() - cache.savedAt > CACHE_MS) return applyHubWeekFloor(cache.currentWeek, cache.seasonYear)
+  return applyHubWeekFloor(cache.currentWeek, cache.seasonYear)
+}
+
+export function hubCurrentWeek(now = Date.now()): number {
+  return applyHubWeekFloor(cachedCurrentWeek() ?? fallbackCurrentWeek(now))
 }
 
 export function hydrateScheduleFromCache(): LiveScheduleSync | null {
@@ -241,7 +255,7 @@ export function hydrateScheduleFromCache(): LiveScheduleSync | null {
   if (weeksApplied.length === 0) return null
   return {
     seasonYear: cache.seasonYear,
-    currentWeek: clampRegularWeek(cache.currentWeek),
+    currentWeek: applyHubWeekFloor(cache.currentWeek, cache.seasonYear),
     source: 'cache',
     weeksApplied,
   }
@@ -252,8 +266,9 @@ export async function syncLiveNflSchedule(): Promise<LiveScheduleSync> {
 
   try {
     const currentPayload = await readScoreboard(ESPN_SCOREBOARD)
-    const currentWeek = currentWeekFromScoreboard(currentPayload)
+    const espnWeek = currentWeekFromScoreboard(currentPayload)
     const seasonYear = currentPayload.season?.year ?? currentPayload.leagues?.[0]?.season?.year ?? new Date().getUTCFullYear()
+    const currentWeek = applyHubWeekFloor(espnWeek, seasonYear)
     const weeks: Record<string, Game[]> = { ...(readCache()?.weeks ?? {}) }
     const weeksApplied: number[] = []
 
@@ -266,10 +281,10 @@ export async function syncLiveNflSchedule(): Promise<LiveScheduleSync> {
       weeksApplied.push(parsed.week)
     }
 
-    applyParsed(parseEspnScoreboard(currentPayload, currentWeek))
+    applyParsed(parseEspnScoreboard(currentPayload, espnWeek))
 
     const remaining = Array.from({ length: LAST_REGULAR_WEEK }, (_, index) => index + 1)
-      .filter((week) => week !== currentWeek)
+      .filter((week) => week !== espnWeek)
     const results = await Promise.allSettled(
       remaining.map(async (week) => {
         const payload = await readScoreboard(scoreboardUrl(seasonYear, week))
@@ -298,7 +313,7 @@ export async function syncLiveNflSchedule(): Promise<LiveScheduleSync> {
     clearLiveSchedule()
     return {
       seasonYear: 2026,
-      currentWeek: fallbackCurrentWeek(),
+      currentWeek: applyHubWeekFloor(fallbackCurrentWeek(), 2026),
       source: 'fallback',
       weeksApplied: [],
     }

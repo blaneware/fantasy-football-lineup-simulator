@@ -117,6 +117,7 @@ async function openScreenshotTab(page) {
   await page.addInitScript(() => {
     localStorage.setItem('ffls-support-popup-v1', JSON.stringify({ dismissedAt: Date.now() }))
     localStorage.setItem('ffls-tnf-banner-v1', '1')
+    localStorage.setItem('ffls-tnf-banner-week17-v1', '1')
   })
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Import League / Roster' }).click()

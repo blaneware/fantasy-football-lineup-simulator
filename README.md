@@ -33,4 +33,4 @@ Edit `src/config/monetization.ts` to manage owner hooks. Email signups, sponsor 
 
 `supportPopup` still opens shortly after a visit. The primary button is the $7 breakdown; the secondary button is a generic tip. Toggle it with `supportPopup.enabled`, and edit the URLs, delay, cooldown, payment methods, and copy in the same file. Preview the modal with `?support_popup=1`, or clear a stored dismissal with `?support_popup=reset`.
 
-`tnfBanner` is a slim dismissible top bar for the Week 16 Thursday Night Football Eagles vs Texans window. It links to the $7 breakdown and hides after dismissal or after `tnfBanner.hideAfter`.
+`tnfBanner` is a slim dismissible top bar for the Week 17 Thursday Night Football Ravens vs Bengals window. It links to the $7 breakdown and hides after dismissal or after `tnfBanner.hideAfter`.

@@ -6,7 +6,7 @@ import { loadSleeperCatalog } from './playerCatalog'
 import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
-const CACHE_KEY = 'ffls-injuries-v7'
+const CACHE_KEY = 'ffls-injuries-v8'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
@@ -345,6 +345,7 @@ export function mergeLiveInjuries(
       snapshot?.status === 'IR' || snapshot?.status === 'PUP' || snapshot?.status === 'SUS'
         ? snapshot
         : null
+    const liveReserve = espnStatus === 'IR' || sleeperReserve
 
     let next: InjuryRecord | null = snapshot ?? null
 
@@ -366,6 +367,9 @@ export function mergeLiveInjuries(
         ...(sleeper?.bodyPart || espn?.bodyPart ? { bodyPart: sleeper?.bodyPart || espn?.bodyPart } : {}),
         ...(alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) ? { note: alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) } : {}),
       }
+    } else if (snapshotReserve && !liveReserve) {
+      // Keep a season-ending snapshot tag when ESPN/Sleeper still show a stale Q/D/O report.
+      next = snapshotReserve
     } else if ((espnStatus === 'Q' || espnStatus === 'D' || espnStatus === 'O' || espnStatus === 'IR') && !espnGameDay) {
       next = {
         status: espnStatus,

@@ -30,6 +30,7 @@ export const PLAYER_PHOTOS: Record<string, PlayerPhotoIds> = {
   'baker-mayfield-tb': { espnId: '3052587', sleeperId: '4892' },
   'tyler-shough-no': { espnId: '4360689', sleeperId: '12545' },
   'malik-willis-mia': { espnId: '4242512', sleeperId: '8161' },
+  'kyle-mccord-mia': { espnId: '4433971', sleeperId: '12494' },
   'sam-darnold-sea': { espnId: '3912547', sleeperId: '4943' },
   'c-j-stroud-hou': { espnId: '4432577', sleeperId: '9758' },
   'daniel-jones-atl': { espnId: '3917792', sleeperId: '5870' },

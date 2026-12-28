@@ -74,6 +74,43 @@ try {
   assert(!snapshot.INJURY_SNAPSHOT['kaleb-johnson-gb'], 'Week 16 coach-decision inactives should clear for Week 17')
   assert(snapshot.INJURY_SNAPSHOT['ceedee-lamb-dal']?.status === 'Q', 'CeeDee Lamb should be questionable after the Week 16 concussion')
   assert(snapshot.INJURY_SNAPSHOT['isaac-guerendo-sf']?.status === 'PUP', 'Isaac Guerendo should stay on PUP')
+  const willis = players.PLAYERS.find((player) => player.name === 'Malik Willis' && player.team === 'MIA')
+  const mccord = players.PLAYERS.find((player) => player.name === 'Kyle McCord' && player.team === 'MIA' && player.pos === 'QB')
+  assert(willis, 'Malik Willis should stay in the pool')
+  assert(mccord, 'Kyle McCord should be listed as the next Miami QB')
+  assert(snapshot.INJURY_SNAPSHOT['malik-willis-mia']?.status === 'IR', 'Malik Willis should be IR for the rest of the season')
+  assert(/remainder of the 2026 season/i.test(snapshot.INJURY_SNAPSHOT['malik-willis-mia']?.note ?? ''), 'Willis IR note should say he is out for the season')
+  assert(injuries.isUnavailable(injuries.snapshotInjury(willis.id).status), 'Willis should be unavailable for Week 17/18 lineups')
+
+  const staleWillisEspn = injuries.parseEspnInjuries({
+    injuries: [{
+      injuries: [{
+        status: 'Questionable',
+        date: '2026-12-28T17:50Z',
+        shortComment: 'Willis is sore and Miami is discussing whether to shut him down.',
+        athlete: {
+          displayName: 'Malik Willis',
+          position: { abbreviation: 'QB' },
+          team: { abbreviation: 'MIA' },
+        },
+        details: { type: 'Groin' },
+      }],
+    }],
+  })
+  const staleWillisSleeper = injuries.parseSleeperInjuries({
+    8161: {
+      player_id: '8161',
+      full_name: 'Malik Willis',
+      team: 'MIA',
+      position: 'QB',
+      fantasy_positions: ['QB'],
+      status: 'Active',
+      injury_status: 'Questionable',
+      injury_body_part: 'Groin',
+    },
+  })
+  const mergedWillis = injuries.mergeLiveInjuries(staleWillisEspn, staleWillisSleeper)
+  assert(injuries.injuryFor(willis.id, mergedWillis).status === 'IR', `Stale questionable tags should not clear Willis IR, got ${injuries.injuryFor(willis.id, mergedWillis).status}`)
 
   const espnKyle = injuries.parseEspnInjuries({
     injuries: [{
@@ -175,6 +212,7 @@ try {
   assert(players.PLAYERS.length <= beforeLive + 10, `Live sync grew the pool too far: ${beforeLive} -> ${players.PLAYERS.length}`)
   if (liveSync.source === 'live') {
     assert(injuries.injuryFor(kyle.id, liveInjuries).status === 'ACT', `Live sync tagged Kyle Williams as ${injuries.injuryFor(kyle.id, liveInjuries).status}`)
+    assert(injuries.injuryFor(willis.id, liveInjuries).status === 'IR', `Live injury refresh should keep Malik Willis IR, got ${injuries.injuryFor(willis.id, liveInjuries).status}`)
     const liveKyleRows = rankings.buildRankRows({
       week: 16,
       scoring: ppr,

@@ -220,10 +220,6 @@ export function buildRankRows(options: {
   const rows = PLAYERS.flatMap((player) => {
     if (!matchesPosFilter(player.pos, options.filter)) return []
     if (isHiddenInjury(options.injuryStatus(player.id), options.hideOutIr)) return []
-    if (needle) {
-      const haystack = `${player.name} ${player.team} ${options.teamName(player.team)}`.toLowerCase()
-      if (!haystack.includes(needle)) return []
-    }
     const base =
       options.horizon === 'ros'
         ? projectRosPlayer(player, options.week, options.scoring)
@@ -239,11 +235,16 @@ export function buildRankRows(options: {
 
   const values = rows.map((row) => sortValue(row, options.sortKey))
   const tiers = assignTiers(values)
-  return rows.map((row, index) => ({
+  const ranked = rows.map((row, index) => ({
     ...row,
     rank: index + 1,
     tier: tiers[index] ?? 1,
   }))
+  if (!needle) return ranked
+  return ranked.filter((row) => {
+    const haystack = `${row.player.name} ${row.player.team} ${options.teamName(row.player.team)}`.toLowerCase()
+    return haystack.includes(needle)
+  })
 }
 
 export function projectionFromRankRow(row: RankRow, week: number): PlayerProjection {

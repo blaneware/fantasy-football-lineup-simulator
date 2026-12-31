@@ -38,9 +38,11 @@ import {
 import { matchupLabel } from './lib/matchup'
 import { resyncSavedLeague } from './lib/leagueResync'
 import { formatSyncedAt, leagueSyncLabel, loadLeagueSync, type LeagueSyncState } from './lib/leagueSync'
-import { hydrateScheduleFromCache, syncLiveNflSchedule } from './lib/nflSchedule'
+import { hydrateScheduleFromCache, hubCurrentWeek, syncLiveNflSchedule } from './lib/nflSchedule'
+import { hydrateLiveProjectionsFromCache, liveProjectionRevision, syncWeekProjections } from './lib/liveProjections'
 import { hydratePlayerCatalogFromCache, syncPlayerCatalog } from './lib/playerCatalog'
 import { loadState, saveState, shareUrl, urlHasExplicitWeek } from './lib/persist'
+import { remainingWeeks } from './lib/rankings'
 import { positionClass, positionLabel } from './lib/positions'
 import { autoFillLineup, projectPool, summarizeLineup } from './lib/projections'
 import { COMPARE_FROM_RANKINGS_MAX } from './lib/rankings'
@@ -87,8 +89,10 @@ export default function App() {
   const [scheduleRevision, setScheduleRevision] = useState(0)
   const [catalogRevision, setCatalogRevision] = useState(() => {
     hydratePlayerCatalogFromCache()
+    hydrateLiveProjectionsFromCache()
     return playerCatalogRevision()
   })
+  const [projectionRevision, setProjectionRevision] = useState(() => liveProjectionRevision())
   const [state, setState] = useState<AppState>(() => {
     hydrateScheduleFromCache()
     return loadState()
@@ -125,9 +129,11 @@ export default function App() {
     () => {
       void scheduleRevision
       void catalogRevision
+      void projectionRevision
+      void liveInjuries
       return projectPool(state.week, state.scoring)
     },
-    [state.week, state.scoring, scheduleRevision, catalogRevision],
+    [state.week, state.scoring, scheduleRevision, catalogRevision, projectionRevision, liveInjuries],
   )
   const slots = useMemo(() => slotInstances(state.slots), [state.slots])
   const activeLineup = board === 'you' ? state.lineup : state.opponent
@@ -154,20 +160,49 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
-    void syncLiveNflSchedule()
-      .then((result) => {
-        if (cancelled) return
-        setSeasonYear(result.seasonYear)
-        setScheduleRevision((value) => value + 1)
-        if (!weekPinnedRef.current) {
-          setState((current) => (current.week === result.currentWeek ? current : { ...current, week: result.currentWeek }))
-        }
-      })
-      .catch(() => {
-        // Static fallback slates stay in place if the live schedule sync fails.
-      })
+
+    const applyCurrentWeek = (week: number) => {
+      if (weekPinnedRef.current) return
+      setState((current) => (current.week === week ? current : { ...current, week }))
+    }
+
+    const refreshLiveWeek = () => {
+      void syncLiveNflSchedule()
+        .then((result) => {
+          if (cancelled) return
+          setSeasonYear(result.seasonYear)
+          setScheduleRevision((value) => value + 1)
+          applyCurrentWeek(result.currentWeek)
+          return syncWeekProjections(remainingWeeks(result.currentWeek))
+        })
+        .then((changed) => {
+          if (!cancelled && changed) setProjectionRevision(liveProjectionRevision())
+        })
+        .catch(() => {
+          applyCurrentWeek(hubCurrentWeek())
+        })
+    }
+
+    refreshLiveWeek()
+
+    const onResume = () => {
+      if (document.visibilityState === 'hidden') return
+      refreshLiveWeek()
+      void refreshInjuries()
+        .then((records) => {
+          if (!cancelled) setLiveInjuries(records)
+        })
+        .catch(() => {
+          // Snapshot tags stay on screen if the live injury refresh fails.
+        })
+    }
+
+    document.addEventListener('visibilitychange', onResume)
+    window.addEventListener('pageshow', onResume)
     return () => {
       cancelled = true
+      document.removeEventListener('visibilitychange', onResume)
+      window.removeEventListener('pageshow', onResume)
     }
   }, [])
 
@@ -177,9 +212,26 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
+    void syncWeekProjections(remainingWeeks(state.week))
+      .then((changed) => {
+        if (!cancelled && changed) setProjectionRevision(liveProjectionRevision())
+      })
+      .catch(() => {
+        // Bundled fallback projections stay in place if the live week feed fails.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [state.week])
+
+  useEffect(() => {
+    let cancelled = false
     void syncPlayerCatalog()
       .then(() => {
         if (!cancelled) setCatalogRevision(playerCatalogRevision())
+        void syncWeekProjections(remainingWeeks(hubCurrentWeek())).then((changed) => {
+          if (!cancelled && changed) setProjectionRevision(liveProjectionRevision())
+        })
         return refreshInjuries()
       })
       .then((records) => {
@@ -292,6 +344,7 @@ export default function App() {
       if (selected && !slotEligible(selected.type, player.pos)) return false
       if (posFilter === 'FLEX' && !['RB', 'WR', 'TE'].includes(player.pos)) return false
       if (posFilter !== 'ALL' && posFilter !== 'FLEX' && player.pos !== posFilter) return false
+      if (!needle && unavailableIds.has(player.id)) return false
       if (!needle) return true
       const injury = injuryFor(player.id, liveInjuries)
       return (
@@ -311,7 +364,7 @@ export default function App() {
       return pb.points - pa.points
     })
     return rows
-  }, [query, posFilter, sortKey, projections, selectedSlot, slots, liveInjuries, catalogRevision])
+  }, [query, posFilter, sortKey, projections, selectedSlot, slots, liveInjuries, catalogRevision, unavailableIds])
 
   const byeTeams = useMemo(() => {
     void scheduleRevision
@@ -434,7 +487,7 @@ export default function App() {
 
   return (
     <>
-      <TnfBanner />
+      <TnfBanner week={state.week} scheduleRevision={scheduleRevision} />
       <div className="app">
       <header className="topbar">
         <div className="brand">
@@ -543,6 +596,7 @@ export default function App() {
           onToggleCompare={toggleRankCompare}
           scheduleRevision={scheduleRevision}
           catalogRevision={catalogRevision}
+          projectionRevision={projectionRevision}
         />
       ) : (
       <>
@@ -796,8 +850,17 @@ export default function App() {
                     {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupLabel(proj)}</em>}
                   </span>
                   <span className="nums">
-                    <strong>{pts(proj.points)}</strong>
-                    <small>ceil {pts(proj.ceiling)}</small>
+                    {isUnavailable(injury.status) ? (
+                      <>
+                        <strong>—</strong>
+                        <small>{INJURY_LABELS[injury.status]}</small>
+                      </>
+                    ) : (
+                      <>
+                        <strong>{pts(proj.points)}</strong>
+                        <small>ceil {pts(proj.ceiling)}</small>
+                      </>
+                    )}
                   </span>
                   <span className="add">{inYou || inOpp ? 'In' : '+'}</span>
                 </button>
@@ -1068,11 +1131,12 @@ export default function App() {
         </button>
         {methodOpen && (
           <div className="method-pop">
-            Each starter is scored from a 2026 stat baseline, then scaled by defense-vs-position rank.
+            Weekly projections come from Sleeper’s public week-specific Rotowire feed when it is reachable, scored with your league settings.
+            If that feed is unavailable, the simulator falls back to the bundled 2026 baseline scaled by defense-vs-position rank.
             Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
             share of 10,000 Monte Carlo trials your lineup wins. The simulator opens on the live NFL week and loads that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. The week strip still lets you inspect any other week.
-            Injury tags ship from a Week 17 snapshot dated December 28, 2026, then refresh from ESPN’s public injury feed
-            with a Sleeper fallback. Out, IR, PUP, and suspended players stay listed so you can see why they are risky.
+            Injury tags refresh from ESPN’s public injury feed with a Sleeper fallback, and a dated snapshot is used only if both feeds fail.
+            Out, IR, PUP, and suspended players are left off projected lists, rankings, auto-fill, and start/sit. Search can still find them.
             Sleeper, ESPN, and Yahoo imports only read roster data you request.
           </div>
         )}

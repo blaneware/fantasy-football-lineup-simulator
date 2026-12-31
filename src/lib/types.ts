@@ -90,6 +90,7 @@ export interface Game {
   week: number
   away: string
   home: string
+  kickoff?: string
 }
 
 export interface WeekMatchup {

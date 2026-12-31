@@ -81,6 +81,10 @@ try {
   assert(snapshot.INJURY_SNAPSHOT['malik-willis-mia']?.status === 'IR', 'Malik Willis should be IR for the rest of the season')
   assert(/remainder of the 2026 season/i.test(snapshot.INJURY_SNAPSHOT['malik-willis-mia']?.note ?? ''), 'Willis IR note should say he is out for the season')
   assert(injuries.isUnavailable(injuries.snapshotInjury(willis.id).status), 'Willis should be unavailable for Week 17/18 lineups')
+  const puka = players.PLAYERS.find((player) => player.name === 'Puka Nacua')
+  assert(puka, 'Puka Nacua should remain in the catalog')
+  assert(injuries.snapshotInjury(puka.id).status === 'IR', 'Puka Nacua snapshot status should stay IR')
+  assert(injuries.isPlayerUnavailable(puka.id), 'Puka Nacua should be unavailable while on IR')
 
   const staleWillisEspn = injuries.parseEspnInjuries({
     injuries: [{

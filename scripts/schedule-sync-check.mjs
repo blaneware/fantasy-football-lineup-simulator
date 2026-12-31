@@ -28,10 +28,12 @@ try {
   assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-22T17:00:00.000Z')) === 15, 'Dec 22 2026 fallback week should be 15')
   assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-28T17:00:00.000Z')) === 17, 'Dec 28 2026 fallback week should be 17')
   assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-31T17:00:00.000Z')) === 17, 'Dec 31 2026 fallback week should be 17')
-  assert(nfl.applyHubWeekFloor(16, 2026) === 17, '2026 hub floor should open Week 16 ESPN state on Week 17')
+  assert(nfl.applyHubWeekFloor(16, 2026) === 16, 'Hub week should follow the live week, including Week 16')
   assert(nfl.applyHubWeekFloor(17, 2026) === 17, 'Week 17 should stay 17')
   assert(nfl.applyHubWeekFloor(18, 2026) === 18, 'Week 18 should stay 18')
-  assert(nfl.applyHubWeekFloor(1, 2027) === 1, 'Later seasons should ignore the 2026 Week 17 floor')
+  assert(nfl.applyHubWeekFloor(1, 2027) === 1, 'Later seasons should keep Week 1')
+  assert(nfl.fallbackCurrentWeek(Date.parse('2026-12-31T17:00:00.000Z')) === 17, 'Dec 31 2026 should resolve to Week 17')
+  assert(persist.isStandaloneApp() === false, 'Node checks should not look like a Home Screen app')
 
   const currentPayload = {
     week: { number: 16 },
@@ -119,7 +121,7 @@ try {
   const liveWeek = nfl.currentWeekFromScoreboard(liveCurrent)
   assert(liveWeek >= 1 && liveWeek <= 18, `Live current week out of range: ${liveWeek}`)
   const hubWeek = nfl.applyHubWeekFloor(liveWeek, liveCurrent.season?.year ?? 2026)
-  assert(hubWeek >= 17, `Hub current week should be at least 17 after the Week 17 rollover, got ${hubWeek}`)
+  assert(hubWeek === liveWeek, `Hub current week should match ESPN week ${liveWeek}, got ${hubWeek}`)
   const liveParsed = nfl.parseEspnScoreboard(liveCurrent, liveWeek)
   assert(liveParsed && liveParsed.games.length >= 13, 'Live ESPN scoreboard should return the current week slate')
   const liveCurrentSlate = nfl.slateFromGames(liveParsed.week, liveParsed.games)

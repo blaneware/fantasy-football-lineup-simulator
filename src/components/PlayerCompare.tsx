@@ -119,6 +119,7 @@ export function PlayerCompare({
     const taken = new Set(selected)
     const rows = PLAYERS.filter((player) => {
       if (taken.has(player.id) && slots[openSlot ?? -1] !== player.id) return false
+      if (!needle && unavailableIds.has(player.id)) return false
       if (!needle) return true
       const injury = injuryFor(player.id, liveInjuries)
       return (
@@ -133,7 +134,7 @@ export function PlayerCompare({
     rows.sort((a, b) => (projections.get(b.id)?.points ?? 0) - (projections.get(a.id)?.points ?? 0))
     void catalogRevision
     return rows.slice(0, 12)
-  }, [query, selected, slots, openSlot, liveInjuries, projections, catalogRevision])
+  }, [query, selected, slots, openSlot, liveInjuries, projections, catalogRevision, unavailableIds])
 
   const names = useMemo(() => {
     const map: Record<string, string> = {}

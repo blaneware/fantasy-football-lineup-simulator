@@ -2,6 +2,8 @@ import { ranksFor } from '../data/defense'
 import { matchupFor } from '../data/schedule'
 import { PLAYERS, playerById } from '../data/players'
 import { applyModeledDstStats } from './dstModel'
+import { isPlayerUnavailable } from './injuries'
+import { weekStatLine } from './liveProjections'
 import { emptyStats, scaleStats, scorePlayer } from './scoring'
 import type {
   LineupMap,
@@ -56,14 +58,35 @@ export function projectPlayer(player: Player, week: number, scoring: ScoringSett
 
   const ranks = ranksFor(slate.opponent)
   const oppRank = ranks[player.pos]
-  const factor = matchupFactor(oppRank)
-  const stats = scaleStats(player.stats, factor)
+  const live = weekStatLine(player.id, week)
+  const unavailable = isPlayerUnavailable(player.id)
+  const factor = live ? 1 : matchupFactor(oppRank)
+  const stats = live ? { ...live } : scaleStats(player.stats, factor)
   if (player.pos === 'DST') {
-    stats.ptsAllowed = player.stats.ptsAllowed / Math.max(0.75, factor)
+    if (!live) stats.ptsAllowed = player.stats.ptsAllowed / Math.max(0.75, factor)
     applyModeledDstStats(stats)
     stats.dstPts = scorePlayer(player, stats, scoring)
   }
-  const points = scorePlayer(player, stats, scoring)
+  const rawPoints = scorePlayer(player, stats, scoring)
+  const points = unavailable ? 0 : rawPoints
+  if (unavailable) {
+    return {
+      player,
+      week,
+      bye: false,
+      opponent: slate.opponent,
+      home: slate.home,
+      oppRank,
+      grade: matchupGrade(oppRank),
+      factor,
+      stats,
+      points: 0,
+      floor: 0,
+      median: 0,
+      ceiling: 0,
+      sigmaSafe: player.sigma,
+    }
+  }
   const median = percentile(points, player.sigma, 0)
   return {
     player,

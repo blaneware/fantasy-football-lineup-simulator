@@ -134,6 +134,15 @@ export function isUnavailable(status: InjuryStatus): boolean {
   return status === 'O' || status === 'IR' || status === 'PUP' || status === 'SUS'
 }
 
+export function currentInjuryStatus(playerId: string): InjuryStatus {
+  if (memoryRecords) return memoryRecords[playerId]?.status ?? 'ACT'
+  return snapshotInjury(playerId).status
+}
+
+export function isPlayerUnavailable(playerId: string): boolean {
+  return isUnavailable(currentInjuryStatus(playerId))
+}
+
 function readCache(): Record<string, InjuryRecord> | null {
   if (memoryRecords) return memoryRecords
   try {
@@ -398,9 +407,13 @@ export function mergeLiveInjuries(
   return records
 }
 
-export async function refreshInjuries(): Promise<Record<string, InjuryRecord>> {
-  const cached = readCache()
-  if (cached) return cached
+export async function refreshInjuries(options: { force?: boolean } = {}): Promise<Record<string, InjuryRecord>> {
+  if (!options.force) {
+    const cached = readCache()
+    if (cached) return cached
+  } else {
+    memoryRecords = null
+  }
 
   let espnRows: EspnInjuryRow[] | null = null
   let sleeperRows: SleeperInjuryRow[] | null = null

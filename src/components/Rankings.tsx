@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { teamLabel } from '../data/teams'
 import { pts } from '../lib/format'
-import { injuryFor } from '../lib/injuries'
+import { injuryFor, isUnavailable } from '../lib/injuries'
 import {
   COMPARE_FROM_RANKINGS_MAX,
   buildRankRows,
@@ -57,6 +57,7 @@ export function Rankings({
   onToggleCompare,
   scheduleRevision = 0,
   catalogRevision = 0,
+  projectionRevision = 0,
 }: {
   week: number
   scoring: ScoringSettings
@@ -65,6 +66,7 @@ export function Rankings({
   onToggleCompare: (playerId: string) => void
   scheduleRevision?: number
   catalogRevision?: number
+  projectionRevision?: number
 }) {
   const [horizon, setHorizon] = useState<RankHorizon>('week')
   const [filter, setFilter] = useState<PosFilter>('ALL')
@@ -78,6 +80,7 @@ export function Rankings({
       {
         void scheduleRevision
         void catalogRevision
+        void projectionRevision
         return buildRankRows({
           week,
           scoring,
@@ -91,7 +94,7 @@ export function Rankings({
           teamName: teamLabel,
         })
       },
-    [week, scoring, horizon, filter, query, hideOutIr, sortKey, sortDir, liveInjuries, scheduleRevision, catalogRevision],
+    [week, scoring, horizon, filter, query, hideOutIr, sortKey, sortDir, liveInjuries, scheduleRevision, catalogRevision, projectionRevision],
   )
 
   const scoringName = scoringLabel(scoring)
@@ -263,22 +266,22 @@ export function Rankings({
                 <div className="rank-metrics">
                   <span>
                     <em>Avg</em>
-                    <strong>{pts(row.points)}</strong>
+                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.points)}</strong>
                   </span>
                   <span>
                     <em>Floor</em>
-                    <strong>{pts(row.floor)}</strong>
+                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.floor)}</strong>
                   </span>
                   <span>
                     <em>Med</em>
-                    <strong>{pts(row.median)}</strong>
+                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.median)}</strong>
                   </span>
                   <span>
                     <em>Ceil</em>
-                    <strong>{pts(row.ceiling)}</strong>
+                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.ceiling)}</strong>
                   </span>
                   <small className="rank-range">
-                    {pts(row.floor)}–{pts(row.ceiling)}
+                    {isUnavailable(injury.status) ? 'No projection' : `${pts(row.floor)}–${pts(row.ceiling)}`}
                   </small>
                 </div>
                 <button

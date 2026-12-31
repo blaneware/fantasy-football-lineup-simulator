@@ -112,8 +112,8 @@ export const monetization = {
     url: PLAYOFF_BREAKDOWN_URL,
     storageKey: 'ffls-tnf-banner-week17-v1',
     hideAfter: '2027-01-01T04:15:00.000Z',
-    text: 'TNF Ravens vs Bengals is Thursday — get a $7 same-day start/sit breakdown before lock',
-    textGameDay: 'TNF Ravens vs Bengals is tonight — get a $7 same-day start/sit breakdown before lock',
+    text: 'TNF is Thursday — get a $7 same-day start/sit breakdown before lock',
+    textGameDay: 'TNF is tonight — get a $7 same-day start/sit breakdown before lock',
     cta: 'Get the $7 breakdown',
   },
   partner: {

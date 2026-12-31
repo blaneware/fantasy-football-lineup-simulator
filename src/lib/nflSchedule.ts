@@ -68,7 +68,8 @@ interface EspnCompetitor {
 }
 
 interface EspnEvent {
-  competitions?: Array<{ competitors?: EspnCompetitor[] }>
+  date?: string
+  competitions?: Array<{ competitors?: EspnCompetitor[]; date?: string }>
 }
 
 interface EspnCalendarEntry {
@@ -98,14 +99,24 @@ export function clampRegularWeek(value: number): number {
   return Math.min(LAST_REGULAR_WEEK, Math.max(1, Math.round(value)))
 }
 
-/** Owner-requested 2026 hub rollover onto Week 17. */
 export const HUB_SEASON_YEAR = 2026
-export const HUB_WEEK_FLOOR = 17
 
-export function applyHubWeekFloor(week: number, seasonYear = HUB_SEASON_YEAR): number {
-  const clamped = clampRegularWeek(week)
-  if (seasonYear === HUB_SEASON_YEAR && clamped < HUB_WEEK_FLOOR) return HUB_WEEK_FLOOR
-  return clamped
+/** Kept so older call sites still compile; the hub now follows the live NFL week. */
+export function applyHubWeekFloor(week: number, _seasonYear = HUB_SEASON_YEAR): number {
+  return clampRegularWeek(week)
+}
+
+export function chicagoWeekday(now = Date.now()): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short' }).format(new Date(now))
+}
+
+export function isThursdayNightKickoff(iso: string | undefined, now = Date.now()): boolean {
+  if (!iso) return false
+  const kickoff = Date.parse(iso)
+  if (!Number.isFinite(kickoff)) return false
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short' }).format(new Date(kickoff))
+  if (weekday !== 'Thu') return false
+  return kickoff + 4 * 60 * 60 * 1000 > now
 }
 
 export function fallbackCurrentWeek(now = Date.now()): number {
@@ -154,7 +165,12 @@ export function parseEspnScoreboard(payload: EspnScoreboard, fallbackWeek: numbe
     const homeAbbr = normalizeTeamAbbr(home?.team?.abbreviation)
     const awayAbbr = normalizeTeamAbbr(away?.team?.abbreviation)
     if (!homeAbbr || !awayAbbr || homeAbbr === awayAbbr) continue
-    games.push({ week, away: awayAbbr, home: homeAbbr })
+    games.push({
+      week,
+      away: awayAbbr,
+      home: homeAbbr,
+      kickoff: event.date ?? event.competitions?.[0]?.date,
+    })
   }
 
   return { seasonYear, seasonType, week, games }
@@ -318,6 +334,25 @@ export async function syncLiveNflSchedule(): Promise<LiveScheduleSync> {
       weeksApplied: [],
     }
   }
+}
+
+const FALLBACK_KICKOFFS: Record<string, string> = {
+  '17:BAL:CIN': '2027-01-01T01:15:00.000Z',
+}
+
+export function weekGames(week: number): Game[] {
+  const cached = readCache()?.weeks[String(week)]
+  if (cached?.length) return cached
+  return TEAM_IDS.flatMap((team) => {
+    const slot = fallbackMatchupFor(team, week)
+    if (slot.bye || !slot.home || !slot.opponent) return []
+    const kickoff = FALLBACK_KICKOFFS[`${week}:${slot.opponent}:${team}`]
+    return [{ week, away: slot.opponent, home: team, ...(kickoff ? { kickoff } : {}) }]
+  })
+}
+
+export function upcomingThursdayGame(week: number, now = Date.now()): Game | null {
+  return weekGames(week).find((game) => isThursdayNightKickoff(game.kickoff, now)) ?? null
 }
 
 export function fallbackWeekMatchup(team: string, week: number): WeekMatchup {

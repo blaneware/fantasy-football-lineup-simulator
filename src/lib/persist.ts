@@ -15,7 +15,19 @@ export function clampWeek(value: number): number {
   return clampRegularWeek(value)
 }
 
+export function isStandaloneApp(): boolean {
+  if (typeof window === 'undefined') return false
+  const nav = window.navigator as Navigator & { standalone?: boolean }
+  if (nav.standalone === true) return true
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches
+  } catch {
+    return false
+  }
+}
+
 export function urlHasExplicitWeek(search = typeof window === 'undefined' ? '' : window.location.search): boolean {
+  if (isStandaloneApp()) return false
   return new URLSearchParams(search).has('w')
 }
 
@@ -66,7 +78,7 @@ export function loadState(): AppState {
   const params = new URLSearchParams(window.location.search)
   const slots = decodeSlots(params.get('slots')) ?? stored?.slots ?? DEFAULT_SLOTS
   const scoring = parseScoring(params, stored?.scoring ?? presetSettings('ppr'))
-  const week = params.has('w') ? clampWeek(Number(params.get('w'))) : defaultWeek()
+  const week = urlHasExplicitWeek() ? clampWeek(Number(params.get('w'))) : defaultWeek()
   const lineup = params.has('l')
     ? decodeLineup(params.get('l'), slots)
     : remapLineup(stored?.lineup ?? emptyLineup(slots), slots)

@@ -1,8 +1,8 @@
 # Fantasy Football Lineup Simulator
 
-A fantasy football lineup simulator and weekly scoring projector. On load it opens on the live NFL week and pulls that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. Pick any week from the week strip, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation. Use the top **Player vs. Player · Start or Sit**, **Lineup vs. Lineup**, and **Rankings, Projections & Stats** switcher to compare 2–4 players, simulate full lineups, or scan weekly and rest-of-season ranks.
+A fantasy football lineup simulator and weekly scoring projector. On load, resume, and Home Screen relaunch it opens on the live NFL week and pulls that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. Weekly projections use Sleeper’s public week-specific Rotowire feed when it is reachable. Pick any week from the week strip, build a custom roster, import a Sleeper / ESPN / Yahoo lineup, and run client-side projections plus a 10,000-trial head-to-head simulation. Use the top **Player vs. Player · Start or Sit**, **Lineup vs. Lineup**, and **Rankings, Projections & Stats** switcher to compare 2–4 players, simulate full lineups, or scan weekly and rest-of-season ranks.
 
-**Rankings** follows the selected week and scoring. Weekly mode uses that week's simulator projection. ROS mode sums the built-in remaining weeks through Week 18 and labels the total as a simulator sum, not an outside feed. Position filters, live search, sortable floor/median/ceiling columns, data-driven tiers, and a default-on **Hide OUT / IR** toggle keep the board readable. **+ Compare** sends up to 4 players into Start/Sit.
+**Rankings** follows the selected week and scoring. Weekly mode uses that week's live Rotowire/Sleeper projection when available. ROS mode sums remaining weeks through Week 18. Position filters, live search, sortable floor/median/ceiling columns, data-driven tiers, and a default-on **Hide OUT / IR** toggle keep the board readable. Out, IR, PUP, and suspended players stay off projected lists. **+ Compare** sends up to 4 players into Start/Sit.
 
 ## Run
 
@@ -33,4 +33,4 @@ Edit `src/config/monetization.ts` to manage owner hooks. Email signups, sponsor 
 
 `supportPopup` still opens shortly after a visit. The primary button is the $7 breakdown; the secondary button is a generic tip. Toggle it with `supportPopup.enabled`, and edit the URLs, delay, cooldown, payment methods, and copy in the same file. Preview the modal with `?support_popup=1`, or clear a stored dismissal with `?support_popup=reset`.
 
-`tnfBanner` is a slim dismissible top bar for the Week 17 Thursday Night Football Ravens vs Bengals window. It links to the $7 breakdown and hides after dismissal or after `tnfBanner.hideAfter`.
+`tnfBanner` is a slim dismissible top bar for the current week’s Thursday Night Football game, using the live ESPN kickoff. It links to the $7 breakdown and hides after dismissal or after that game’s window ends.

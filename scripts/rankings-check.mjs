@@ -116,6 +116,22 @@ try {
     teamName: teams.teamLabel,
   })
   assert(willisHidden.length === 0, 'Hide OUT / IR should drop Malik Willis from Week 17 rankings')
+  const pukaHidden = rankings.buildRankRows({
+    week: 17,
+    scoring: ppr,
+    horizon: 'week',
+    filter: 'WR',
+    query: 'puka nacua',
+    hideOutIr: true,
+    sortKey: 'proj',
+    sortDir: 'desc',
+    injuryStatus,
+    teamName: teams.teamLabel,
+  })
+  assert(pukaHidden.length === 0, 'Hide OUT / IR should drop Puka Nacua from Week 17 rankings')
+  const puka = players.PLAYERS.find((player) => player.name === 'Puka Nacua')
+  assert(puka, 'Puka Nacua should stay in the player pool for search/import')
+  assert(projections.projectPlayer(puka, 17, ppr).points === 0, 'IR players should not carry a startable projection')
   assert(willisShown.some((row) => row.player.name === 'Malik Willis'), 'Turning Hide OUT / IR off should still list Willis as IR')
   const mccordRows = rankings.buildRankRows({
     week: 17,

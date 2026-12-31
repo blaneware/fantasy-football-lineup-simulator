@@ -1,16 +1,23 @@
 import { isLiveOffer, monetization } from '../config/monetization'
+import { teamLabel } from '../data/teams'
+import { chicagoWeekday, upcomingThursdayGame } from './nflSchedule'
 
-const GAME_DAY_START = Date.parse('2026-12-31T05:00:00.000Z')
-
-export function tnfBannerIsLive(now = Date.now()): boolean {
+export function tnfBannerIsLive(week: number, now = Date.now()): boolean {
   if (!isLiveOffer(monetization.tnfBanner)) return false
-  const hideAfter = Date.parse(monetization.tnfBanner.hideAfter)
-  if (Number.isFinite(hideAfter) && now >= hideAfter) return false
-  return true
+  return Boolean(upcomingThursdayGame(week, now))
 }
 
-export function tnfBannerCopy(now = Date.now()): string {
-  return now >= GAME_DAY_START ? monetization.tnfBanner.textGameDay : monetization.tnfBanner.text
+export function tnfBannerCopy(week: number, now = Date.now()): string {
+  const game = upcomingThursdayGame(week, now)
+  if (!game) return ''
+  const away = teamLabel(game.away)
+  const home = teamLabel(game.home)
+  const kickoff = game.kickoff ? Date.parse(game.kickoff) : NaN
+  const tonight = Number.isFinite(kickoff) && chicagoWeekday(now) === 'Thu' && chicagoWeekday(kickoff) === 'Thu'
+  if (tonight) {
+    return `TNF ${away} vs ${home} is tonight — get a $7 same-day start/sit breakdown before lock`
+  }
+  return `TNF ${away} vs ${home} is Thursday — get a $7 same-day start/sit breakdown before lock`
 }
 
 export function tnfBannerDismissed(): boolean {

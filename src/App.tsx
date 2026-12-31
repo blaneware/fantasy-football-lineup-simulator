@@ -39,7 +39,7 @@ import { matchupLabel } from './lib/matchup'
 import { resyncSavedLeague } from './lib/leagueResync'
 import { formatSyncedAt, leagueSyncLabel, loadLeagueSync, type LeagueSyncState } from './lib/leagueSync'
 import { hydrateScheduleFromCache, hubCurrentWeek, syncLiveNflSchedule } from './lib/nflSchedule'
-import { hydrateLiveProjectionsFromCache, liveProjectionRevision, syncWeekProjections } from './lib/liveProjections'
+import { hydrateLiveProjectionsFromCache, liveProjectionRevision, projectionFeedStatus, syncWeekProjections } from './lib/liveProjections'
 import { hydratePlayerCatalogFromCache, syncPlayerCatalog } from './lib/playerCatalog'
 import { loadState, saveState, shareUrl, urlHasExplicitWeek } from './lib/persist'
 import { remainingWeeks } from './lib/rankings'
@@ -797,6 +797,7 @@ export default function App() {
             <div>
               <h2>Player pool</h2>
               <p>Week {state.week} · {filteredPlayers.length} shown · {skillCount()} skill players</p>
+              <p className="hint">{projectionFeedStatus(state.week).label}</p>
             </div>
             <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
               <option value="proj">Projected pts</option>
@@ -1131,8 +1132,10 @@ export default function App() {
         </button>
         {methodOpen && (
           <div className="method-pop">
-            Weekly projections come from Sleeper’s public week-specific Rotowire feed when it is reachable, scored with your league settings.
-            If that feed is unavailable, the simulator falls back to the bundled 2026 baseline scaled by defense-vs-position rank.
+            Weekly projections blend Sleeper’s public Rotowire feed and ESPN’s public weekly projections at equal weight, scored with your league settings.
+            A 2026 weeks 10–16 PPR backtest found those two sources nearly tied, and the equal blend slightly more accurate than either alone.
+            FantasyPros is not in the blend: its official API needs a key this site does not have, the public pages are not CORS-open to this origin, and FantasyPros terms restrict republishing site data.
+            If one live feed is unavailable, the other source is used alone. If both fail, the simulator falls back to the bundled 2026 baseline scaled by defense-vs-position rank.
             Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
             share of 10,000 Monte Carlo trials your lineup wins. The simulator opens on the live NFL week and loads that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. The week strip still lets you inspect any other week.
             Injury tags refresh from ESPN’s public injury feed with a Sleeper fallback, and a dated snapshot is used only if both feeds fail.

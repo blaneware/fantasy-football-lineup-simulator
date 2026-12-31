@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { teamLabel } from '../data/teams'
 import { pts } from '../lib/format'
 import { injuryFor, isUnavailable } from '../lib/injuries'
+import { projectionFeedStatus } from '../lib/liveProjections'
 import {
   COMPARE_FROM_RANKINGS_MAX,
   buildRankRows,
@@ -119,6 +120,12 @@ export function Rankings({
           <h2>Rankings, Projections & Stats</h2>
           <p>
             {horizonCopy}. Scoring follows the app ({scoringName}). Tiers split on live projection drop-offs in this filter.
+            {' '}
+            {(() => {
+              const feed = projectionFeedStatus(week)
+              const when = feed.updatedAt ? new Date(feed.updatedAt).toLocaleString() : null
+              return `${feed.label}${when ? ` · updated ${when}` : ''}.`
+            })()}
           </p>
         </div>
       </div>

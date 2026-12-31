@@ -23,8 +23,12 @@ try {
   schedule.clearLiveSchedule()
 
   const changed = await live.syncWeekProjections([17], { force: true })
-  assert(changed || live.hasLiveWeekProjections(17), 'Week 17 Sleeper/Rotowire projections should load')
+  assert(changed || live.hasLiveWeekProjections(17), 'Week 17 consensus projections should load')
   assert(live.hasLiveWeekProjections(17), 'Week 17 live projection map should be populated')
+  const feed = live.projectionFeedStatus(17)
+  assert(feed.sources.includes('sleeper'), 'Sleeper/Rotowire should be in the Week 17 blend')
+  assert(feed.sources.includes('espn'), 'ESPN should be in the Week 17 blend')
+  assert(feed.weights.sleeper === 0.5 && feed.weights.espn === 0.5, 'Blend weights should stay equal after the accuracy backtest')
 
   const etienne = players.PLAYERS.find((player) => player.name === 'Travis Etienne' && player.team === 'NO')
   const waddle = players.PLAYERS.find((player) => player.name === 'Jaylen Waddle')

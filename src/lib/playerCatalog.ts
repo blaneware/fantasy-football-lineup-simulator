@@ -8,7 +8,8 @@ import { rebuildOcrIndex } from './rosterOcrMatch'
 import type { Player, Position, StatLine, Volatility } from './types'
 
 const SLEEPER_PLAYERS = 'https://api.sleeper.app/v1/players/nfl'
-const CACHE_KEY = 'ffls-player-catalog-v1'
+const CACHE_KEY = 'ffls-player-catalog-v2'
+const RELEASED_TEAM = 'FA'
 const SKILL_POS = new Set<Position>(['QB', 'RB', 'WR', 'TE', 'K'])
 const SIGMA: Record<Volatility, number> = {
   steady: 0.24,
@@ -42,6 +43,8 @@ interface CatalogCache {
   savedAt: number
   teams: Record<string, string>
   photos: Record<string, { espnId?: string; sleeperId: string }>
+  released?: string[]
+  practiceSquad?: string[]
 }
 
 interface ProjectionRow {
@@ -51,6 +54,21 @@ interface ProjectionRow {
 
 let memoryCatalog: Record<string, SleeperCatalogPlayer> | null = null
 let catalogPromise: Promise<Record<string, SleeperCatalogPlayer>> | null = null
+const releasedIds = new Set<string>()
+const practiceSquadIds = new Set<string>()
+
+export function isPlayerReleased(playerId: string): boolean {
+  if (releasedIds.has(playerId)) return true
+  return PLAYERS.some((player) => player.id === playerId && player.team === RELEASED_TEAM)
+}
+
+export function isPracticeSquad(playerId: string): boolean {
+  return practiceSquadIds.has(playerId)
+}
+
+export function isReleasedRemote(remote: SleeperCatalogPlayer): boolean {
+  return remote.team == null || remote.team === '' || remote.active === false
+}
 
 function teamAbbr(raw: string | null | undefined): string | null {
   const value = String(raw ?? '').toUpperCase()
@@ -158,13 +176,28 @@ function writeCache(cache: CatalogCache) {
 function applyTeamAndPhotoUpdates(
   teams: Record<string, string>,
   photos: Record<string, { espnId?: string; sleeperId: string }>,
+  released: Iterable<string> = [],
+  practiceSquad: Iterable<string> = [],
 ) {
   let changed = false
+  releasedIds.clear()
+  for (const id of released) releasedIds.add(id)
+  practiceSquadIds.clear()
+  for (const id of practiceSquad) practiceSquadIds.add(id)
   for (const player of PLAYERS) {
     const nextTeam = teams[player.id]
-    if (nextTeam && nextTeam !== player.team && TEAM_IDS.includes(nextTeam)) {
+    if (nextTeam === RELEASED_TEAM) {
+      releasedIds.add(player.id)
+      if (player.team !== RELEASED_TEAM) {
+        player.team = RELEASED_TEAM
+        changed = true
+      }
+    } else if (nextTeam && nextTeam !== player.team && TEAM_IDS.includes(nextTeam)) {
+      releasedIds.delete(player.id)
       player.team = nextTeam
       changed = true
+    } else if (nextTeam && TEAM_IDS.includes(nextTeam)) {
+      releasedIds.delete(player.id)
     }
     const photo = photos[player.id]
     if (photo?.sleeperId) {
@@ -178,14 +211,14 @@ function applyTeamAndPhotoUpdates(
       }
     }
   }
-  if (changed) rebuildIndexes()
+  if (changed || releasedIds.size > 0 || practiceSquadIds.size > 0) rebuildIndexes()
   return changed
 }
 
 export function hydratePlayerCatalogFromCache(): boolean {
   const cache = readCache()
   if (!cache) return false
-  return applyTeamAndPhotoUpdates(cache.teams, cache.photos ?? {})
+  return applyTeamAndPhotoUpdates(cache.teams, cache.photos ?? {}, cache.released ?? [], cache.practiceSquad ?? [])
 }
 
 export async function loadSleeperCatalog(): Promise<Record<string, SleeperCatalogPlayer>> {
@@ -328,27 +361,8 @@ export async function syncPlayerCatalog(): Promise<{ updated: boolean; added: nu
     return { updated: false, added: 0, source: readCache() ? 'cache' : 'snapshot' }
   }
 
-  const { bySleeper, byName } = indexLocalPlayers()
-  const teams: Record<string, string> = {}
-  const photos: Record<string, { espnId?: string; sleeperId: string }> = {}
-
-  for (const [sleeperId, remote] of Object.entries(catalog)) {
-    const name = sleeperName(remote)
-    const team = teamAbbr(remote.team)
-    const local =
-      bySleeper.get(sleeperId) ??
-      (name && team
-        ? byName.get(name.toLowerCase())?.find((player) => player.pos === remote.position && player.team === team)
-        : undefined)
-    if (!local || local.pos === 'DST') continue
-    if (team) teams[local.id] = team
-    photos[local.id] = {
-      sleeperId,
-      ...(remote.espn_id ? { espnId: String(remote.espn_id) } : PLAYER_PHOTOS[local.id]?.espnId ? { espnId: PLAYER_PHOTOS[local.id].espnId } : {}),
-    }
-  }
-
-  const updated = applyTeamAndPhotoUpdates(teams, photos)
+  const { teams, photos, released, practiceSquad } = rosterUpdatesFromCatalog(catalog)
+  const updated = applyTeamAndPhotoUpdates(teams, photos, released, practiceSquad)
   const week = hubCurrentWeek()
   let projections = new Map<string, Record<string, number>>()
   try {
@@ -357,6 +371,51 @@ export async function syncPlayerCatalog(): Promise<{ updated: boolean; added: nu
     projections = new Map()
   }
   const added = addMissingPlayers(catalog, projections)
-  writeCache({ savedAt: Date.now(), teams, photos })
+  writeCache({ savedAt: Date.now(), teams, photos, released, practiceSquad })
   return { updated: updated || added > 0, added, source: 'live' }
+}
+
+export function rosterUpdatesFromCatalog(catalog: Record<string, SleeperCatalogPlayer>): {
+  teams: Record<string, string>
+  photos: Record<string, { espnId?: string; sleeperId: string }>
+  released: string[]
+  practiceSquad: string[]
+} {
+  const { bySleeper, byName } = indexLocalPlayers()
+  const teams: Record<string, string> = {}
+  const photos: Record<string, { espnId?: string; sleeperId: string }> = {}
+  const released: string[] = []
+  const practiceSquad: string[] = []
+
+  for (const [sleeperId, remote] of Object.entries(catalog)) {
+    const name = sleeperName(remote)
+    const team = teamAbbr(remote.team)
+    const named = name ? byName.get(name.toLowerCase()) ?? [] : []
+    const photoMatch = named.find((player) => PLAYER_PHOTOS[player.id]?.sleeperId === sleeperId)
+    const local =
+      bySleeper.get(sleeperId) ??
+      photoMatch ??
+      (name && team
+        ? named.find((player) => player.pos === remote.position && player.team === team)
+        : undefined)
+    if (!local || local.pos === 'DST') continue
+    if (isReleasedRemote(remote)) {
+      teams[local.id] = RELEASED_TEAM
+      released.push(local.id)
+    } else if (team) {
+      teams[local.id] = team
+    }
+    if (remote.status === 'Practice Squad') practiceSquad.push(local.id)
+    photos[local.id] = {
+      sleeperId,
+      ...(remote.espn_id ? { espnId: String(remote.espn_id) } : PLAYER_PHOTOS[local.id]?.espnId ? { espnId: PLAYER_PHOTOS[local.id].espnId } : {}),
+    }
+  }
+
+  return { teams, photos, released, practiceSquad }
+}
+
+export function applySleeperRoster(catalog: Record<string, SleeperCatalogPlayer>): boolean {
+  const { teams, photos, released, practiceSquad } = rosterUpdatesFromCatalog(catalog)
+  return applyTeamAndPhotoUpdates(teams, photos, released, practiceSquad)
 }

@@ -7,7 +7,7 @@ export type SortKey = 'proj' | 'ceiling' | 'matchup'
 export type PosFilter = 'ALL' | Position | 'FLEX'
 export type Volatility = 'steady' | 'balanced' | 'volatile'
 export type RosterPreset = 'standard' | 'threeWr' | 'twoFlex' | 'superflex' | 'custom'
-export type InjuryStatus = 'ACT' | 'Q' | 'D' | 'O' | 'IR' | 'PUP' | 'SUS'
+export type InjuryStatus = 'ACT' | 'Q' | 'D' | 'O' | 'IR' | 'PUP' | 'SUS' | 'EXEMPT'
 export type InjurySource = 'espn' | 'sleeper' | 'snapshot'
 
 export interface Team {

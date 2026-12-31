@@ -2,11 +2,12 @@ import { INJURY_SNAPSHOT } from '../data/injuries'
 import { PLAYER_PHOTOS } from '../data/playerPhotos'
 import { PLAYERS } from '../data/players'
 import { normalizeName } from './names'
-import { loadSleeperCatalog } from './playerCatalog'
+import { isPlayerReleased, loadSleeperCatalog } from './playerCatalog'
 import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
-const CACHE_KEY = 'ffls-injuries-v8'
+const ESPN_INJURIES_FALLBACK = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
+const CACHE_KEY = 'ffls-injuries-v9'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
@@ -27,6 +28,7 @@ export const INJURY_LABELS: Record<InjuryStatus, string> = {
   IR: 'IR',
   PUP: 'PUP',
   SUS: 'Suspended',
+  EXEMPT: 'Exempt',
 }
 
 export const INJURY_SHORT: Record<InjuryStatus, string> = {
@@ -37,6 +39,7 @@ export const INJURY_SHORT: Record<InjuryStatus, string> = {
   IR: 'IR',
   PUP: 'PUP',
   SUS: 'SUS',
+  EXEMPT: 'EXEMPT',
 }
 
 interface InjuryCache {
@@ -76,16 +79,30 @@ function aliasKeys(name: string): string[] {
 
 function mapStatus(raw: string | null | undefined): InjuryStatus | null {
   if (!raw) return null
-  const value = raw.trim().toLowerCase()
+  const value = raw.trim().toLowerCase().replace(/['’]/g, '')
   if (value === 'questionable' || value === 'q') return 'Q'
   if (value === 'doubtful' || value === 'd') return 'D'
-  if (value === 'out' || value === 'o' || value === 'cov') return 'O'
+  if (value === 'out' || value === 'o' || value === 'cov' || value === 'inactive') return 'O'
   if (value === 'ir' || value === 'injured reserve') return 'IR'
   if (value === 'pup' || value === 'physically unable to perform') return 'PUP'
   if (value === 'sus' || value === 'suspension' || value === 'suspended') return 'SUS'
   if (value === 'nfi' || value === 'non football injury' || value === 'non-football injury') return 'IR'
+  if (
+    value === 'na' ||
+    value === 'exempt' ||
+    value === 'commissioners exempt' ||
+    value === 'commissioner exempt' ||
+    value === 'exempt list' ||
+    value === 'commissioners exempt list'
+  ) {
+    return 'EXEMPT'
+  }
   if (value === 'active' || value === 'act') return 'ACT'
   return null
+}
+
+export function isSeasonEnding(status: InjuryStatus | null | undefined): boolean {
+  return status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'EXEMPT'
 }
 
 export function isGameDayInactive(
@@ -113,7 +130,7 @@ export function alignedInjuryNote(status: InjuryStatus, note?: string | null): s
   const text = clipNote(note)
   if (!text) return undefined
   const lower = text.toLowerCase()
-  if ((status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'O') && /\bquestionable\b/.test(lower) && !/\b(injured reserve|\bir\b|ruled out|out for)\b/.test(lower)) {
+  if ((status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'EXEMPT' || status === 'O') && /\bquestionable\b/.test(lower) && !/\b(injured reserve|\bir\b|ruled out|out for)\b/.test(lower)) {
     return undefined
   }
   return text
@@ -131,7 +148,7 @@ export function injuryTitle(record: InjuryRecord): string {
 }
 
 export function isUnavailable(status: InjuryStatus): boolean {
-  return status === 'O' || status === 'IR' || status === 'PUP' || status === 'SUS'
+  return status === 'O' || status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'EXEMPT'
 }
 
 export function currentInjuryStatus(playerId: string): InjuryStatus {
@@ -140,6 +157,8 @@ export function currentInjuryStatus(playerId: string): InjuryStatus {
 }
 
 export function isPlayerUnavailable(playerId: string): boolean {
+  if (isPlayerReleased(playerId)) return true
+  if (PLAYERS.some((player) => player.id === playerId && player.team === 'FA')) return true
   return isUnavailable(currentInjuryStatus(playerId))
 }
 
@@ -341,45 +360,56 @@ export function mergeLiveInjuries(
     const espnStatus = mapStatus(espn?.status)
     const sleeperInj = mapStatus(sleeper?.injuryStatus)
     const sleeperRoster = mapStatus(sleeper?.rosterStatus)
-    const sleeperReserve =
-      sleeperInj === 'IR' || sleeperInj === 'PUP' || sleeperInj === 'SUS'
-        ? sleeperInj
-        : sleeperRoster === 'IR' || sleeperRoster === 'PUP' || sleeperRoster === 'SUS'
-          ? sleeperRoster
-          : null
-    const espnGameDay = isGameDayInactive(espnStatus, espn?.bodyPart, espn?.note)
-    const sleeperGameDay = isGameDayInactive(sleeperInj, sleeper?.bodyPart, sleeper?.note)
-    const snapshot = INJURY_SNAPSHOT[player.id]
-    const snapshotReserve =
-      snapshot?.status === 'IR' || snapshot?.status === 'PUP' || snapshot?.status === 'SUS'
-        ? snapshot
+    const sleeperReserve = isSeasonEnding(sleeperInj)
+      ? sleeperInj
+      : isSeasonEnding(sleeperRoster)
+        ? sleeperRoster
         : null
-    const liveReserve = espnStatus === 'IR' || sleeperReserve
+    const sleeperGameDay = isGameDayInactive(sleeperInj ?? sleeperRoster, sleeper?.bodyPart, sleeper?.note)
+    const sleeperLive =
+      sleeperReserve ??
+      (sleeperInj && sleeperInj !== 'ACT' ? sleeperInj : null) ??
+      (sleeperRoster && sleeperRoster !== 'ACT' ? sleeperRoster : null)
+    const espnGameDay = isGameDayInactive(espnStatus, espn?.bodyPart, espn?.note)
+    const snapshot = INJURY_SNAPSHOT[player.id]
+    const snapshotReserve = isSeasonEnding(snapshot?.status) ? snapshot : null
+    const liveReserve = isSeasonEnding(espnStatus) || Boolean(sleeperReserve)
 
     let next: InjuryRecord | null = snapshot ?? null
 
-    if (espnStatus === 'ACT' || espnGameDay) {
-      next = sleeperReserve && espnStatus !== 'ACT'
-        ? {
-            status: sleeperReserve,
-            source: 'sleeper',
-            updatedAt: new Date().toISOString(),
-            ...(sleeper?.bodyPart || espn?.bodyPart ? { bodyPart: sleeper?.bodyPart || espn?.bodyPart } : {}),
-            ...(alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) ? { note: alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) } : {}),
-          }
-        : null
-    } else if (sleeperReserve) {
-      next = {
-        status: sleeperReserve,
-        source: 'sleeper',
-        updatedAt: new Date().toISOString(),
-        ...(sleeper?.bodyPart || espn?.bodyPart ? { bodyPart: sleeper?.bodyPart || espn?.bodyPart } : {}),
-        ...(alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) ? { note: alignedInjuryNote(sleeperReserve, sleeper?.note || espn?.note) } : {}),
+    const sleeperRecord = (status: InjuryStatus): InjuryRecord => ({
+      status,
+      source: 'sleeper',
+      updatedAt: new Date().toISOString(),
+      ...(sleeper?.bodyPart || espn?.bodyPart ? { bodyPart: sleeper?.bodyPart || espn?.bodyPart } : {}),
+      ...(alignedInjuryNote(status, sleeper?.note || espn?.note) ? { note: alignedInjuryNote(status, sleeper?.note || espn?.note) } : {}),
+    })
+
+    if (!espnRows && sleeperRows) {
+      // ESPN is down: Sleeper's current tags are the source of truth.
+      if (sleeperReserve) {
+        next = sleeperRecord(sleeperReserve)
+      } else if (snapshotReserve && sleeperLive && sleeperLive !== 'ACT') {
+        // Keep a season-ending snapshot tag when Sleeper still shows a stale Q/D/O report.
+        next = snapshotReserve
+      } else if (sleeperLive && sleeperLive !== 'ACT' && !sleeperGameDay) {
+        next = sleeperRecord(sleeperLive)
+      } else if (sleeper) {
+        next = snapshotReserve
+      } else {
+        next = snapshot ?? null
       }
+    } else if (espnStatus === 'ACT' || espnGameDay) {
+      next = sleeperReserve && espnStatus !== 'ACT' ? sleeperRecord(sleeperReserve) : null
+    } else if (sleeperReserve) {
+      next = sleeperRecord(sleeperReserve)
     } else if (snapshotReserve && !liveReserve) {
       // Keep a season-ending snapshot tag when ESPN/Sleeper still show a stale Q/D/O report.
       next = snapshotReserve
-    } else if ((espnStatus === 'Q' || espnStatus === 'D' || espnStatus === 'O' || espnStatus === 'IR') && !espnGameDay) {
+    } else if (
+      (espnStatus === 'Q' || espnStatus === 'D' || espnStatus === 'O' || espnStatus === 'IR' || espnStatus === 'PUP' || espnStatus === 'SUS' || espnStatus === 'EXEMPT') &&
+      !espnGameDay
+    ) {
       next = {
         status: espnStatus,
         source: 'espn',
@@ -389,14 +419,6 @@ export function mergeLiveInjuries(
       }
     } else if (!espnRows && snapshot) {
       next = snapshot
-    } else if (!espnRows && (sleeperInj === 'Q' || sleeperInj === 'D' || sleeperInj === 'O') && !sleeperGameDay) {
-      next = {
-        status: sleeperInj,
-        source: 'sleeper',
-        updatedAt: new Date().toISOString(),
-        ...(sleeper?.bodyPart ? { bodyPart: sleeper.bodyPart } : {}),
-        ...(sleeper?.note ? { note: sleeper.note } : {}),
-      }
     } else if (sleeper && !sleeperInj) {
       next = snapshotReserve
     }
@@ -421,7 +443,11 @@ export async function refreshInjuries(options: { force?: boolean } = {}): Promis
   try {
     espnRows = parseEspnInjuries(await fetchJson(ESPN_INJURIES))
   } catch {
-    espnRows = null
+    try {
+      espnRows = parseEspnInjuries(await fetchJson(ESPN_INJURIES_FALLBACK))
+    } catch {
+      espnRows = null
+    }
   }
 
   try {

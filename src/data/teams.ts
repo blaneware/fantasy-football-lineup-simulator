@@ -38,6 +38,7 @@ export const TEAMS: Record<string, Team> = {
 export const TEAM_IDS = Object.keys(TEAMS)
 
 export function teamLabel(abbr: string): string {
+  if (abbr === 'FA') return 'Free Agent'
   const team = TEAMS[abbr]
   return team ? `${team.city} ${team.name}` : abbr
 }

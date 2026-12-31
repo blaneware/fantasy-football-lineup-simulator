@@ -207,6 +207,129 @@ try {
     search_rank: 180,
   }, { projectionPts: 4, projectionsAvailable: true }), 'Inactive players must not be added')
 
+  const bateman = players.PLAYERS.find((player) => player.name === 'Rashod Bateman')
+  const heath = players.PLAYERS.find((player) => player.name === 'Malik Heath')
+  const bijan = players.PLAYERS.find((player) => player.name === 'Bijan Robinson')
+  const chaseBrown = players.PLAYERS.find((player) => player.name === 'Chase Brown')
+  const london = players.PLAYERS.find((player) => player.name === 'Drake London')
+  const charbonnet = players.PLAYERS.find((player) => player.name === 'Zach Charbonnet')
+  const monangai = players.PLAYERS.find((player) => player.name === 'Kyle Monangai')
+  const barkley = players.PLAYERS.find((player) => player.name === 'Saquon Barkley')
+  const spears = players.PLAYERS.find((player) => player.name === 'Tyjae Spears')
+  const hurts = players.PLAYERS.find((player) => player.name === 'Jalen Hurts')
+  const antonio = players.PLAYERS.find((player) => player.name === 'Antonio Williams' && player.pos === 'WR')
+  const lamb = players.PLAYERS.find((player) => player.name === 'CeeDee Lamb')
+  assert(bateman && heath && bijan && chaseBrown && london && charbonnet && monangai, 'Fixture players should be in the pool')
+  assert(barkley && spears && hurts && antonio && lamb, 'IR and team-check players should be in the pool')
+
+  const batemanNa = injuries.mergeLiveInjuries(null, injuries.parseSleeperInjuries({
+    7571: {
+      player_id: '7571',
+      full_name: 'Rashod Bateman',
+      team: 'BAL',
+      position: 'WR',
+      fantasy_positions: ['WR'],
+      status: 'Active',
+      active: true,
+      injury_status: 'NA',
+      injury_body_part: 'Personal',
+    },
+  }))
+  assert(injuries.injuryFor(bateman.id, batemanNa).status === 'EXEMPT', `Bateman NA should map to Exempt, got ${injuries.injuryFor(bateman.id, batemanNa).status}`)
+  assert(injuries.isUnavailable(injuries.injuryFor(bateman.id, batemanNa).status), 'Bateman should be unavailable when Sleeper lists NA')
+  const espnExempt = injuries.mergeLiveInjuries(injuries.parseEspnInjuries({
+    injuries: [{
+      injuries: [{
+        status: "Commissioner's Exempt",
+        athlete: {
+          displayName: 'Rashod Bateman',
+          position: { abbreviation: 'WR' },
+          team: { abbreviation: 'BAL' },
+        },
+      }],
+    }],
+  }), null)
+  assert(injuries.injuryFor(bateman.id, espnExempt).status === 'EXEMPT', 'ESPN Commissioner\'s Exempt should map to Exempt')
+  const hiddenExempt = rankings.buildRankRows({
+    week: 17,
+    scoring: ppr,
+    horizon: 'week',
+    filter: 'ALL',
+    query: 'rashod bateman',
+    hideOutIr: true,
+    sortKey: 'proj',
+    sortDir: 'desc',
+    injuryStatus: (playerId) => injuries.injuryFor(playerId, batemanNa).status,
+    teamName: teams.teamLabel,
+  })
+  assert(!hiddenExempt.some((row) => row.player.id === bateman.id), 'Exempt players should stay off default rankings')
+
+  const heathTeamBefore = heath.team
+  catalog.applySleeperRoster({
+    11210: {
+      player_id: '11210',
+      full_name: 'Malik Heath',
+      team: null,
+      position: 'WR',
+      fantasy_positions: ['WR'],
+      status: 'Active',
+      active: true,
+    },
+  })
+  assert(heath.team === 'FA', `Released team:null player should show as FA, got ${heath.team}`)
+  assert(catalog.isPlayerReleased(heath.id), 'team:null player should be marked released')
+  assert(injuries.isPlayerUnavailable(heath.id), 'Released players should be unavailable like IR')
+  assert(projections.projectPlayer(heath, 17, ppr).points === 0, 'Released players should have no projection')
+  const hiddenReleased = rankings.buildRankRows({
+    week: 17,
+    scoring: ppr,
+    horizon: 'week',
+    filter: 'ALL',
+    query: '',
+    hideOutIr: true,
+    sortKey: 'proj',
+    sortDir: 'desc',
+    injuryStatus: (playerId) => injuries.snapshotInjury(playerId).status,
+    teamName: teams.teamLabel,
+  })
+  assert(!hiddenReleased.some((row) => row.player.id === heath.id), 'Released players should stay off default rankings')
+  heath.team = heathTeamBefore
+
+  const sleeperFallback = injuries.parseSleeperInjuries({
+    9509: { player_id: '9509', full_name: 'Bijan Robinson', team: 'ATL', position: 'RB', fantasy_positions: ['RB'], status: 'Active', active: true, injury_status: null },
+    9224: { player_id: '9224', full_name: 'Chase Brown', team: 'CIN', position: 'RB', fantasy_positions: ['RB'], status: 'Active', active: true, injury_status: null },
+    8112: { player_id: '8112', full_name: 'Drake London', team: 'ATL', position: 'WR', fantasy_positions: ['WR'], status: 'Active', active: true, injury_status: 'Questionable', injury_body_part: 'Concussion' },
+    9753: { player_id: '9753', full_name: 'Zach Charbonnet', team: 'SEA', position: 'RB', fantasy_positions: ['RB'], status: 'Active', active: true, injury_status: 'Questionable', injury_body_part: 'Concussion' },
+    12534: { player_id: '12534', full_name: 'Kyle Monangai', team: 'CHI', position: 'RB', fantasy_positions: ['RB'], status: 'Active', active: true, injury_status: 'Out', injury_body_part: 'Knee' },
+    4866: { player_id: '4866', full_name: 'Saquon Barkley', team: 'PHI', position: 'RB', fantasy_positions: ['RB'], status: 'Inactive', active: true, injury_status: 'IR' },
+    9493: { player_id: '9493', full_name: 'Puka Nacua', team: 'LAR', position: 'WR', fantasy_positions: ['WR'], status: 'Inactive', active: true, injury_status: 'IR' },
+    9508: { player_id: '9508', full_name: 'Tyjae Spears', team: 'TEN', position: 'RB', fantasy_positions: ['RB'], status: 'Inactive', active: true, injury_status: 'IR' },
+    6904: { player_id: '6904', full_name: 'Jalen Hurts', team: 'PHI', position: 'QB', fantasy_positions: ['QB'], status: 'Inactive', active: true, injury_status: 'IR' },
+    8161: { player_id: '8161', full_name: 'Malik Willis', team: 'MIA', position: 'QB', fantasy_positions: ['QB'], status: 'Inactive', active: true, injury_status: 'Questionable' },
+    13301: { player_id: '13301', full_name: 'Antonio Williams', team: 'WAS', position: 'WR', fantasy_positions: ['WR'], status: 'Active', active: true },
+    6786: { player_id: '6786', full_name: 'CeeDee Lamb', team: 'DAL', position: 'WR', fantasy_positions: ['WR'], status: 'Active', active: true, injury_status: 'Questionable' },
+  })
+  const espnDown = injuries.mergeLiveInjuries(null, sleeperFallback)
+  assert(injuries.injuryFor(bijan.id, espnDown).status === 'ACT', `Bijan should be ACT from Sleeper when ESPN is down, got ${injuries.injuryFor(bijan.id, espnDown).status}`)
+  assert(injuries.injuryFor(chaseBrown.id, espnDown).status === 'ACT', `Chase Brown should be ACT from Sleeper when ESPN is down, got ${injuries.injuryFor(chaseBrown.id, espnDown).status}`)
+  assert(injuries.injuryFor(london.id, espnDown).status === 'Q', `Drake London should be Q from Sleeper when ESPN is down, got ${injuries.injuryFor(london.id, espnDown).status}`)
+  assert(injuries.injuryFor(charbonnet.id, espnDown).status === 'Q', `Zach Charbonnet should be Q from Sleeper when ESPN is down, got ${injuries.injuryFor(charbonnet.id, espnDown).status}`)
+  assert(injuries.injuryFor(monangai.id, espnDown).status === 'O', `Kyle Monangai should be O from Sleeper when ESPN is down, got ${injuries.injuryFor(monangai.id, espnDown).status}`)
+  assert(injuries.injuryFor(barkley.id, espnDown).status === 'IR', 'Saquon Barkley should stay IR when ESPN is down')
+  assert(injuries.injuryFor(puka.id, espnDown).status === 'IR', 'Puka Nacua should stay IR when ESPN is down')
+  assert(injuries.injuryFor(spears.id, espnDown).status === 'IR', 'Tyjae Spears should stay IR when ESPN is down')
+  assert(injuries.injuryFor(hurts.id, espnDown).status === 'IR', 'Jalen Hurts should stay IR when ESPN is down')
+  assert(injuries.injuryFor(willis.id, espnDown).status === 'IR', 'Malik Willis should stay IR even with a stale Sleeper Q tag')
+  const snapshotOnly = injuries.mergeLiveInjuries(null, null)
+  assert(injuries.injuryFor(bijan.id, snapshotOnly).status === 'O', 'Snapshot should still apply when both ESPN and Sleeper fail')
+
+  catalog.applySleeperRoster({
+    13301: { player_id: '13301', full_name: 'Antonio Williams', team: 'WAS', position: 'WR', fantasy_positions: ['WR'], status: 'Active', active: true },
+    6786: { player_id: '6786', full_name: 'CeeDee Lamb', team: 'DAL', position: 'WR', fantasy_positions: ['WR'], status: 'Active', active: true },
+  })
+  assert(antonio.team === 'WAS', `Antonio Williams should stay WAS, got ${antonio.team}`)
+  assert(lamb.team === 'DAL', `CeeDee Lamb should stay DAL, got ${lamb.team}`)
+
   const beforeLive = players.PLAYERS.length
   const liveSync = await catalog.syncPlayerCatalog()
   const liveInjuries = await injuries.refreshInjuries()
@@ -230,6 +353,31 @@ try {
       teamName: teams.teamLabel,
     })
     assert(liveKyleRows.some((row) => row.player.id === kyle.id), 'Live Rankings search should return Kyle Williams NE WR')
+    const liveCatalog = await catalog.loadSleeperCatalog()
+    const photos = await server.ssrLoadModule('/src/data/playerPhotos.ts')
+    for (const player of players.PLAYERS) {
+      if (player.pos === 'DST') continue
+      const sleeperId = photos.PLAYER_PHOTOS[player.id]?.sleeperId
+      if (!sleeperId) continue
+      const remote = liveCatalog[sleeperId]
+      if (!remote) continue
+      if (remote.team == null || remote.active === false) {
+        assert(player.team === 'FA', `${player.name} should be FA after release, got ${player.team}`)
+        assert(catalog.isPlayerReleased(player.id), `${player.name} should be marked released`)
+      } else {
+        const remoteTeam = remote.team === 'WSH' ? 'WAS' : remote.team === 'JAC' ? 'JAX' : remote.team === 'LA' ? 'LAR' : remote.team
+        assert(player.team === remoteTeam, `${player.name} team ${player.team} should match Sleeper ${remoteTeam}`)
+      }
+    }
+    assert(antonio.team === 'WAS', `Live Antonio Williams should be WAS, got ${antonio.team}`)
+    assert(lamb.team === 'DAL', `Live CeeDee Lamb should be DAL, got ${lamb.team}`)
+    if (bateman) {
+      const liveBateman = injuries.injuryFor(bateman.id, liveInjuries).status
+      assert(liveBateman === 'EXEMPT' || injuries.isUnavailable(liveBateman), `Live Bateman should be Exempt/unavailable, got ${liveBateman}`)
+    }
+    if (heath) {
+      assert(heath.team === 'FA' || catalog.isPlayerReleased(heath.id), `Live Malik Heath should be FA/released, got ${heath.team}`)
+    }
   }
 
   console.log(`player-pool-check: ${players.PLAYERS.length} players, Brian Robinson Jr. ATL vs TB`)

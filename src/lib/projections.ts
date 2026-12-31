@@ -59,7 +59,7 @@ export function projectPlayer(player: Player, week: number, scoring: ScoringSett
   const ranks = ranksFor(slate.opponent)
   const oppRank = ranks[player.pos]
   const live = weekStatLine(player.id, week)
-  const unavailable = isPlayerUnavailable(player.id)
+  const unavailable = isPlayerUnavailable(player.id) || player.team === 'FA'
   const factor = live ? 1 : matchupFactor(oppRank)
   const stats = live ? { ...live } : scaleStats(player.stats, factor)
   if (player.pos === 'DST') {

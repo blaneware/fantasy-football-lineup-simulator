@@ -823,7 +823,8 @@ strong, b, .metric strong, .slot-meta strong, .nums strong, .break-head strong, 
 .injury-act { background: #123328; color: var(--emerald); }
 .injury-q { background: #2a2414; color: var(--amber); }
 .injury-d { background: #3a2410; color: #fb923c; }
-.injury-o, .injury-ir, .injury-pup, .injury-sus { background: #341820; color: var(--rose); }
+.injury-o, .injury-ir, .injury-pup, .injury-sus, .injury-exempt { background: #341820; color: var(--rose); }
+.injury-ps { background: #1b2744; color: #93A4C7; }
 .player-row.injured { box-shadow: inset 3px 0 0 rgba(251, 191, 36, 0.7); }
 .player-row.unavailable { border-color: #7f3140; box-shadow: inset 3px 0 0 rgba(251, 113, 133, 0.85); }
 .injury-detail { grid-column: 1 / -1; background: var(--bg-2); border-radius: 10px; padding: 8px; }

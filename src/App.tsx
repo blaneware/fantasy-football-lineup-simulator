@@ -16,7 +16,7 @@ import { teamsOnBye } from './data/schedule'
 import { teamLabel } from './data/teams'
 import { loadEmailSignup, submitEmailSignup } from './lib/emailCapture'
 import { pts, pct, signed } from './lib/format'
-import { INJURY_LABELS, injuryFor, isUnavailable, refreshInjuries } from './lib/injuries'
+import { INJURY_LABELS, injuryFor, isPlayerUnavailable, isUnavailable, refreshInjuries } from './lib/injuries'
 import {
   DEFAULT_SLOTS,
   ROSTER_PRESETS,
@@ -40,7 +40,7 @@ import { resyncSavedLeague } from './lib/leagueResync'
 import { formatSyncedAt, leagueSyncLabel, loadLeagueSync, type LeagueSyncState } from './lib/leagueSync'
 import { hydrateScheduleFromCache, hubCurrentWeek, syncLiveNflSchedule } from './lib/nflSchedule'
 import { hydrateLiveProjectionsFromCache, liveProjectionRevision, projectionFeedStatus, syncWeekProjections } from './lib/liveProjections'
-import { hydratePlayerCatalogFromCache, syncPlayerCatalog } from './lib/playerCatalog'
+import { hydratePlayerCatalogFromCache, isPracticeSquad, syncPlayerCatalog } from './lib/playerCatalog'
 import { loadState, saveState, shareUrl, urlHasExplicitWeek } from './lib/persist'
 import { remainingWeeks } from './lib/rankings'
 import { positionClass, positionLabel } from './lib/positions'
@@ -331,7 +331,7 @@ export default function App() {
     void catalogRevision
     const ids = new Set<string>()
     for (const player of PLAYERS) {
-      if (isUnavailable(injuryFor(player.id, liveInjuries).status)) ids.add(player.id)
+      if (isPlayerUnavailable(player.id) || isUnavailable(injuryFor(player.id, liveInjuries).status)) ids.add(player.id)
     }
     return ids
   }, [liveInjuries, catalogRevision])
@@ -832,7 +832,7 @@ export default function App() {
               return (
                 <button
                   key={player.id}
-                  className={`player-row ${injury.status !== 'ACT' ? 'injured' : ''} ${injury.status === 'O' || injury.status === 'IR' || injury.status === 'PUP' || injury.status === 'SUS' ? 'unavailable' : ''}`.trim()}
+                  className={`player-row ${injury.status !== 'ACT' ? 'injured' : ''} ${isUnavailable(injury.status) || player.team === 'FA' ? 'unavailable' : ''}`.trim()}
                   onClick={() => assignPlayer(player.id)}
                   title={injury.status === 'ACT' ? undefined : `${player.name}: ${INJURY_LABELS[injury.status]}${injury.bodyPart ? ` · ${injury.bodyPart}` : ''}`}
                 >
@@ -844,6 +844,7 @@ export default function App() {
                     </b>
                     <small>
                       {player.team} · {player.pos === 'DST' ? 'D/ST' : player.pos}
+                      {isPracticeSquad(player.id) ? <em className="injury-badge injury-ps">PS</em> : null}
                       <InjuryBadge record={injury} compact />
                     </small>
                   </span>
@@ -851,10 +852,10 @@ export default function App() {
                     {proj.bye ? <em className="badge tough">BYE</em> : <em className={`badge ${proj.grade?.toLowerCase()}`}>{matchupLabel(proj)}</em>}
                   </span>
                   <span className="nums">
-                    {isUnavailable(injury.status) ? (
+                    {isUnavailable(injury.status) || player.team === 'FA' ? (
                       <>
                         <strong>—</strong>
-                        <small>{INJURY_LABELS[injury.status]}</small>
+                        <small>{player.team === 'FA' ? 'Released' : INJURY_LABELS[injury.status]}</small>
                       </>
                     ) : (
                       <>
@@ -1138,8 +1139,8 @@ export default function App() {
             If one live feed is unavailable, the other source is used alone. If both fail, the simulator falls back to the bundled 2026 baseline scaled by defense-vs-position rank.
             Floor, median, and ceiling come from position-level variance. Head-to-head win probability is the
             share of 10,000 Monte Carlo trials your lineup wins. The simulator opens on the live NFL week and loads that week’s opponents from ESPN’s public scoreboard, with the built-in slate used only if the live feed is unavailable. The week strip still lets you inspect any other week.
-            Injury tags refresh from ESPN’s public injury feed with a Sleeper fallback, and a dated snapshot is used only if both feeds fail.
-            Out, IR, PUP, and suspended players are left off projected lists, rankings, auto-fill, and start/sit. Search can still find them.
+            Injury tags refresh from ESPN’s public injury feed, retrying ESPN’s alternate host if needed. If ESPN is unavailable, Sleeper’s current tags are used, and a dated snapshot is used only if both feeds fail.
+            Out, IR, PUP, suspended, exempt, and released players are left off projected lists, rankings, auto-fill, and start/sit. Search can still find them.
             Sleeper, ESPN, and Yahoo imports only read roster data you request.
           </div>
         )}

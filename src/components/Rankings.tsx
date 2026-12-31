@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { teamLabel } from '../data/teams'
 import { pts } from '../lib/format'
 import { injuryFor, isUnavailable } from '../lib/injuries'
+import { isPracticeSquad } from '../lib/playerCatalog'
 import { projectionFeedStatus } from '../lib/liveProjections'
 import {
   COMPARE_FROM_RANKINGS_MAX,
@@ -259,6 +260,7 @@ export function Rankings({
                     </b>
                     <small>
                       {row.player.team} · {positionLabel(row.player.pos)}
+                      {isPracticeSquad(row.player.id) ? ' · PS' : ''}
                     </small>
                   </span>
                 </div>
@@ -273,22 +275,22 @@ export function Rankings({
                 <div className="rank-metrics">
                   <span>
                     <em>Avg</em>
-                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.points)}</strong>
+                    <strong>{isUnavailable(injury.status) || row.player.team === 'FA' ? '—' : pts(row.points)}</strong>
                   </span>
                   <span>
                     <em>Floor</em>
-                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.floor)}</strong>
+                    <strong>{isUnavailable(injury.status) || row.player.team === 'FA' ? '—' : pts(row.floor)}</strong>
                   </span>
                   <span>
                     <em>Med</em>
-                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.median)}</strong>
+                    <strong>{isUnavailable(injury.status) || row.player.team === 'FA' ? '—' : pts(row.median)}</strong>
                   </span>
                   <span>
                     <em>Ceil</em>
-                    <strong>{isUnavailable(injury.status) ? '—' : pts(row.ceiling)}</strong>
+                    <strong>{isUnavailable(injury.status) || row.player.team === 'FA' ? '—' : pts(row.ceiling)}</strong>
                   </span>
                   <small className="rank-range">
-                    {isUnavailable(injury.status) ? 'No projection' : `${pts(row.floor)}–${pts(row.ceiling)}`}
+                    {isUnavailable(injury.status) || row.player.team === 'FA' ? 'No projection' : `${pts(row.floor)}–${pts(row.ceiling)}`}
                   </small>
                 </div>
                 <button

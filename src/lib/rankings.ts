@@ -66,7 +66,7 @@ export function matchesPosFilter(pos: Position, filter: PosFilter): boolean {
 
 export function isHiddenInjury(status: InjuryStatus, hideOutIr: boolean): boolean {
   if (!hideOutIr) return false
-  return status === 'O' || status === 'IR' || status === 'PUP' || status === 'SUS'
+  return status === 'O' || status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'EXEMPT'
 }
 
 export function addStats(left: StatLine, right: StatLine): StatLine {
@@ -220,6 +220,7 @@ export function buildRankRows(options: {
   const rows = PLAYERS.flatMap((player) => {
     if (!matchesPosFilter(player.pos, options.filter)) return []
     if (isHiddenInjury(options.injuryStatus(player.id), options.hideOutIr)) return []
+    if (options.hideOutIr && player.team === 'FA') return []
     const base =
       options.horizon === 'ros'
         ? projectRosPlayer(player, options.week, options.scoring)

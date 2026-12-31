@@ -159,7 +159,7 @@ function isEligible(player) {
   if (!name || !team || !SKILL_POS.has(pos)) return false
   if (player.active === false) return false
   if (player.status === 'Retired') return false
-  const reserve = ['IR', 'PUP', 'Sus', 'COV'].includes(player.injury_status) || ['Injured Reserve', 'Physically Unable to Perform'].includes(player.status)
+  const reserve = ['IR', 'PUP', 'Sus', 'COV', 'NA'].includes(player.injury_status) || ['Injured Reserve', 'Physically Unable to Perform', 'Non Football Injury'].includes(player.status)
   if (player.status === 'Inactive' && !reserve) return false
   if (SKIP_NAMES.has(normalizeName(name))) return false
   const rank = player.search_rank == null ? NaN : Number(player.search_rank)
@@ -175,10 +175,12 @@ function injuryStatus(raw) {
   const value = String(raw ?? '').trim().toLowerCase()
   if (value === 'questionable' || value === 'q') return 'Q'
   if (value === 'doubtful' || value === 'd') return 'D'
-  if (value === 'out' || value === 'o') return 'O'
+  if (value === 'out' || value === 'o' || value === 'cov' || value === 'inactive') return 'O'
   if (value === 'ir' || value === 'injured reserve') return 'IR'
   if (value === 'pup' || value === 'physically unable to perform') return 'PUP'
   if (value === 'sus' || value === 'suspension' || value === 'suspended') return 'SUS'
+  if (value === 'nfi' || value === 'non football injury' || value === 'non-football injury') return 'IR'
+  if (value === 'na' || value === 'exempt' || value === "commissioner's exempt" || value === 'commissioners exempt') return 'EXEMPT'
   return null
 }
 
@@ -195,7 +197,7 @@ function alignedNote(status, value) {
   const text = clipNote(value)
   if (!text) return undefined
   const lower = text.toLowerCase()
-  if ((status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'O') && /\bquestionable\b/.test(lower) && !/\b(injured reserve|\bir\b|ruled out|out for)\b/.test(lower)) {
+  if ((status === 'IR' || status === 'PUP' || status === 'SUS' || status === 'EXEMPT' || status === 'O') && /\bquestionable\b/.test(lower) && !/\b(injured reserve|\bir\b|ruled out|out for)\b/.test(lower)) {
     return undefined
   }
   return text
@@ -389,8 +391,8 @@ ${photoLines.join('\n')}
     const sleeperStatus = injuryStatus(player.injury_status) || injuryStatus(player.status)
     if (!sleeperStatus) continue
     const current = snapshot[local.id]
-    const reserve = sleeperStatus === 'IR' || sleeperStatus === 'PUP' || sleeperStatus === 'SUS'
-    if (!current || (reserve && current.status !== 'IR' && current.status !== 'PUP' && current.status !== 'SUS')) {
+    const reserve = sleeperStatus === 'IR' || sleeperStatus === 'PUP' || sleeperStatus === 'SUS' || sleeperStatus === 'EXEMPT'
+    if (!current || (reserve && current.status !== 'IR' && current.status !== 'PUP' && current.status !== 'SUS' && current.status !== 'EXEMPT')) {
       snapshot[local.id] = {
         status: sleeperStatus,
         source: 'sleeper',

@@ -3,7 +3,7 @@ import { PLAYERS } from '../data/players'
 import { emptyStats } from './scoring'
 import type { Player, Position, StatLine } from './types'
 
-const CACHE_KEY = 'ffls-week-projections-v2'
+const CACHE_KEY = 'ffls-week-projections-v4'
 const CACHE_MS = 30 * 60 * 1000
 const SEASON = 2026
 
@@ -30,6 +30,8 @@ interface ProjectionCache {
   savedAt: number
   season: number
   weeks: Record<string, Record<string, StatLine>>
+  sleeperWeeks?: Record<string, Record<string, StatLine>>
+  espnWeeks?: Record<string, Record<string, StatLine>>
   updatedAt: Record<string, number>
   sources: Record<string, string[]>
   source: string
@@ -43,6 +45,8 @@ export interface ProjectionFeedStatus {
 }
 
 let memoryWeeks: Record<string, Record<string, StatLine>> = {}
+let memorySleeperWeeks: Record<string, Record<string, StatLine>> = {}
+let memoryEspnWeeks: Record<string, Record<string, StatLine>> = {}
 let memoryUpdatedAt: Record<string, number> = {}
 let memorySources: Record<string, string[]> = {}
 let memorySavedAt = 0
@@ -169,7 +173,7 @@ function sleeperIdFor(player: Player): string | null {
 function hasUsableProjection(stats: Record<string, number> | undefined): boolean {
   if (!stats) return false
   const pts = Number(stats.pts_ppr ?? stats.pts_half_ppr ?? stats.pts_std)
-  return Number.isFinite(pts) && pts > 0
+  return Number.isFinite(pts) && pts >= 0
 }
 
 function mapWeekRows(rows: ProjectionRow[]): { lines: Record<string, StatLine>; updatedAt: number } {
@@ -187,8 +191,6 @@ function mapWeekRows(rows: ProjectionRow[]): { lines: Record<string, StatLine>; 
     if (!sleeperId) continue
     const row = bySleeper.get(sleeperId)
     if (!row?.stats) continue
-    const pts = Number(row.stats.pts_ppr ?? row.stats.pts_half_ppr ?? row.stats.pts_std)
-    if (Number.isFinite(pts) && pts <= 0) continue
     lines[player.id] = sleeperStatsToLine(player.pos, row.stats)
   }
   return { lines, updatedAt }
@@ -222,6 +224,8 @@ function writeCache(): void {
         savedAt: memorySavedAt,
         season: SEASON,
         weeks: memoryWeeks,
+        sleeperWeeks: memorySleeperWeeks,
+        espnWeeks: memoryEspnWeeks,
         updatedAt: memoryUpdatedAt,
         sources: memorySources,
         source: LIVE_PROJECTION_SOURCE,
@@ -236,6 +240,8 @@ export function hydrateLiveProjectionsFromCache(): boolean {
   const cache = readCache()
   if (!cache) return false
   memoryWeeks = cache.weeks
+  memorySleeperWeeks = cache.sleeperWeeks ?? {}
+  memoryEspnWeeks = cache.espnWeeks ?? {}
   memoryUpdatedAt = cache.updatedAt ?? {}
   memorySources = cache.sources ?? {}
   memorySavedAt = cache.savedAt
@@ -268,6 +274,13 @@ export function projectionFeedStatus(week: number): ProjectionFeedStatus {
 
 export function weekStatLine(playerId: string, week: number): StatLine | null {
   return memoryWeeks[String(week)]?.[playerId] ?? null
+}
+
+export function weekSourceStatLines(playerId: string, week: number): { sleeper: StatLine | null; espn: StatLine | null } {
+  return {
+    sleeper: memorySleeperWeeks[String(week)]?.[playerId] ?? null,
+    espn: memoryEspnWeeks[String(week)]?.[playerId] ?? null,
+  }
 }
 
 export function hasLiveWeekProjections(week: number): boolean {
@@ -345,14 +358,14 @@ async function fetchEspnWeek(week: number): Promise<Record<string, StatLine>> {
           (stat.statSplitTypeId === 1 || stat.statSplitTypeId == null),
       )
       if (!weekly?.stats) continue
-      if (Number(weekly.appliedTotal) <= 0) continue
+      if (!Number.isFinite(Number(weekly.appliedTotal))) continue
       const local =
         remote.defaultPositionId === 16
           ? byTeamDst.get(ESPN_TEAM[remote.proTeamId ?? -1] ?? '')
           : byEspn.get(String(remote.id ?? ''))
       if (!local) continue
       const line = espnStatsToLine(local.pos, weekly.stats)
-      if (!lineHasValue(line)) continue
+      if (!lineHasValue(line) && Number(weekly.appliedTotal) > 0) continue
       lines[local.id] = line
     }
     if (rows.length < 400) break
@@ -404,6 +417,8 @@ export async function syncWeekProjections(weeks: number[], options: { force?: bo
       const lines = blendWeekLines(sleeperLines, espnLines)
       if (Object.keys(lines).length < 50) continue
       memoryWeeks[String(week)] = lines
+      memorySleeperWeeks[String(week)] = sleeperLines
+      memoryEspnWeeks[String(week)] = espnLines
       memoryUpdatedAt[String(week)] = sleeperUpdated || Date.now()
       memorySources[String(week)] = sources
       changed = true

@@ -2,9 +2,15 @@ import { ranksFor } from '../data/defense'
 import { matchupFor } from '../data/schedule'
 import { PLAYERS, playerById } from '../data/players'
 import { applyModeledDstStats } from './dstModel'
-import { isPlayerUnavailable } from './injuries'
+import { isPlayerReleased } from './playerCatalog'
 import { weekStatLine } from './liveProjections'
 import { emptyStats, scaleStats, scorePlayer } from './scoring'
+import {
+  adjustedProjectionCacheKey,
+  applyStatusAndDepthAdjustments,
+  readAdjustedCache,
+  writeAdjustedCache,
+} from './statusAdjust'
 import type {
   LineupMap,
   MatchupGrade,
@@ -35,7 +41,7 @@ function percentile(points: number, sigma: number, z: number): number {
   return Math.max(0, points * Math.exp(z * sigma - 0.5 * sigma * sigma))
 }
 
-export function projectPlayer(player: Player, week: number, scoring: ScoringSettings): PlayerProjection {
+function rawProjectPlayer(player: Player, week: number, scoring: ScoringSettings): PlayerProjection {
   const slate = matchupFor(player.team, week)
   if (slate.bye || !slate.opponent) {
     return {
@@ -59,7 +65,7 @@ export function projectPlayer(player: Player, week: number, scoring: ScoringSett
   const ranks = ranksFor(slate.opponent)
   const oppRank = ranks[player.pos]
   const live = weekStatLine(player.id, week)
-  const unavailable = isPlayerUnavailable(player.id) || player.team === 'FA'
+  const released = isPlayerReleased(player.id) || player.team === 'FA'
   const factor = live ? 1 : matchupFactor(oppRank)
   const stats = live ? { ...live } : scaleStats(player.stats, factor)
   if (player.pos === 'DST') {
@@ -68,8 +74,7 @@ export function projectPlayer(player: Player, week: number, scoring: ScoringSett
     stats.dstPts = scorePlayer(player, stats, scoring)
   }
   const rawPoints = scorePlayer(player, stats, scoring)
-  const points = unavailable ? 0 : rawPoints
-  if (unavailable) {
+  if (released) {
     return {
       player,
       week,
@@ -87,7 +92,7 @@ export function projectPlayer(player: Player, week: number, scoring: ScoringSett
       sigmaSafe: player.sigma,
     }
   }
-  const median = percentile(points, player.sigma, 0)
+  const median = percentile(rawPoints, player.sigma, 0)
   return {
     player,
     week,
@@ -98,16 +103,30 @@ export function projectPlayer(player: Player, week: number, scoring: ScoringSett
     grade: matchupGrade(oppRank),
     factor,
     stats,
-    points,
-    floor: percentile(points, player.sigma, Z15),
+    points: rawPoints,
+    floor: percentile(rawPoints, player.sigma, Z15),
     median,
-    ceiling: percentile(points, player.sigma, Z85),
+    ceiling: percentile(rawPoints, player.sigma, Z85),
     sigmaSafe: player.sigma,
   }
 }
 
+function adjustedPool(week: number, scoring: ScoringSettings): Map<string, PlayerProjection> {
+  const key = adjustedProjectionCacheKey(week, scoring)
+  const cached = readAdjustedCache(key)
+  if (cached) return cached
+  const raw = new Map(PLAYERS.map((player) => [player.id, rawProjectPlayer(player, week, scoring)]))
+  const adjusted = applyStatusAndDepthAdjustments(raw, week, scoring)
+  writeAdjustedCache(key, adjusted)
+  return adjusted
+}
+
+export function projectPlayer(player: Player, week: number, scoring: ScoringSettings): PlayerProjection {
+  return adjustedPool(week, scoring).get(player.id) ?? rawProjectPlayer(player, week, scoring)
+}
+
 export function projectPool(week: number, scoring: ScoringSettings): Map<string, PlayerProjection> {
-  return new Map(PLAYERS.map((player) => [player.id, projectPlayer(player, week, scoring)]))
+  return new Map(adjustedPool(week, scoring))
 }
 
 export function summarizeLineup(

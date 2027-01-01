@@ -40,7 +40,8 @@ try {
   const waddleLine = live.weekStatLine(waddle.id, 17)
   assert(etienneLine, 'Travis Etienne should have a Week 17 live stat line')
   assert(waddleLine, 'Jaylen Waddle should have a Week 17 live stat line')
-  assert(!live.weekStatLine(puka.id, 17), 'Puka Nacua should not have a startable Week 17 live projection while on IR')
+  const pukaLine = live.weekStatLine(puka.id, 17)
+  assert(!pukaLine || Object.values(pukaLine).every((value) => value === 0), 'Puka Nacua should not have a startable Week 17 live projection while on IR')
   assert(injuries.isPlayerUnavailable(puka.id), 'Puka Nacua should be unavailable while on IR')
 
   const etienneProj = projections.projectPlayer(etienne, 17, ppr)

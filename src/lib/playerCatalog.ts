@@ -3,6 +3,7 @@ import { bumpPlayerCatalog, PLAYERS, reindexPlayers } from '../data/players'
 import { TEAM_IDS } from '../data/teams'
 import { emptyStats } from './scoring'
 import { rebuildNameIndex } from './names'
+import { recordDepthChartFromCatalog } from './depthChart'
 import { hubCurrentWeek } from './nflSchedule'
 import { rebuildOcrIndex } from './rosterOcrMatch'
 import type { Player, Position, StatLine, Volatility } from './types'
@@ -229,6 +230,7 @@ export async function loadSleeperCatalog(): Promise<Record<string, SleeperCatalo
       if (!response.ok) throw new Error(`Sleeper player catalog failed (${response.status})`)
       const payload = (await response.json()) as Record<string, SleeperCatalogPlayer>
       memoryCatalog = payload
+      recordDepthChartFromCatalog(payload)
       return payload
     })
     .finally(() => {
@@ -361,6 +363,7 @@ export async function syncPlayerCatalog(): Promise<{ updated: boolean; added: nu
     return { updated: false, added: 0, source: readCache() ? 'cache' : 'snapshot' }
   }
 
+  recordDepthChartFromCatalog(catalog)
   const { teams, photos, released, practiceSquad } = rosterUpdatesFromCatalog(catalog)
   const updated = applyTeamAndPhotoUpdates(teams, photos, released, practiceSquad)
   const week = hubCurrentWeek()
@@ -416,6 +419,7 @@ export function rosterUpdatesFromCatalog(catalog: Record<string, SleeperCatalogP
 }
 
 export function applySleeperRoster(catalog: Record<string, SleeperCatalogPlayer>): boolean {
+  recordDepthChartFromCatalog(catalog)
   const { teams, photos, released, practiceSquad } = rosterUpdatesFromCatalog(catalog)
   return applyTeamAndPhotoUpdates(teams, photos, released, practiceSquad)
 }

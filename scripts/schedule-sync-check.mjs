@@ -21,6 +21,7 @@ try {
   const fallbackErrors = schedule.validateSchedule()
   assert(fallbackErrors.length === 0, `Fallback schedule is invalid: ${fallbackErrors.join('; ')}`)
 
+  assert(nfl.ESPN_SCOREBOARD_FALLBACK.includes('site.web.api.espn.com'), 'Scoreboard should keep a browser-safe ESPN fallback host')
   assert(nfl.normalizeTeamAbbr('WSH') === 'WAS', 'ESPN WSH should map to WAS')
   assert(nfl.normalizeTeamAbbr('JAC') === 'JAX', 'JAC should map to JAX')
   assert(nfl.clampRegularWeek(16) === 16, 'Week 16 should stay 16')

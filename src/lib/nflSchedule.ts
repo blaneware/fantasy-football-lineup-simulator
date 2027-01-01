@@ -8,6 +8,8 @@ import type { Game, WeekMatchup } from './types'
 
 export const ESPN_SCOREBOARD =
   'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard'
+export const ESPN_SCOREBOARD_FALLBACK =
+  'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard'
 
 const CACHE_KEY = 'ffls-nfl-schedule-v2'
 const CACHE_MS = 6 * 60 * 60 * 1000
@@ -260,10 +262,24 @@ function scoreboardUrl(seasonYear?: number, week?: number): string {
   return `${ESPN_SCOREBOARD}?${params.toString()}`
 }
 
+function fallbackScoreboardUrl(url: string): string {
+  return url.replace(ESPN_SCOREBOARD, ESPN_SCOREBOARD_FALLBACK)
+}
+
 async function readScoreboard(url: string): Promise<EspnScoreboard> {
-  const response = await fetch(url, { credentials: 'omit' })
-  if (!response.ok) throw new Error(`ESPN scoreboard failed (${response.status})`)
-  return (await response.json()) as EspnScoreboard
+  const fallback = fallbackScoreboardUrl(url)
+  const candidates = fallback === url ? [url] : [fallback, url]
+  let lastError: unknown
+  for (const candidate of candidates) {
+    try {
+      const response = await fetch(candidate, { credentials: 'omit' })
+      if (!response.ok) throw new Error(`ESPN scoreboard failed (${response.status})`)
+      return (await response.json()) as EspnScoreboard
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('ESPN scoreboard failed')
 }
 
 function storage(): Storage | null {

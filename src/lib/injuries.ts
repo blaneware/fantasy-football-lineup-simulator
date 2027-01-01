@@ -7,7 +7,7 @@ import type { InjuryRecord, InjuryStatus, Player } from './types'
 
 const ESPN_INJURIES = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
 const ESPN_INJURIES_FALLBACK = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/injuries'
-const CACHE_KEY = 'ffls-injuries-v9'
+const CACHE_KEY = 'ffls-injuries-v10'
 const CACHE_MS = 30 * 60 * 1000
 
 const HEALTHY: InjuryRecord = {
@@ -70,6 +70,15 @@ interface SleeperInjuryRow {
 }
 
 let memoryRecords: Record<string, InjuryRecord> | null = null
+let injuriesRevision = 0
+
+export function injuryRevision(): number {
+  return injuriesRevision
+}
+
+function bumpInjuryRevision() {
+  injuriesRevision += 1
+}
 
 function aliasKeys(name: string): string[] {
   const key = normalizeName(name)
@@ -118,7 +127,13 @@ export function isGameDayInactive(
 }
 
 function clipNote(value: string | null | undefined): string | undefined {
-  const text = (value ?? '').replace(/\s+/g, ' ').trim()
+  const text = (value ?? '')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
   if (!text) return undefined
   if (['questionable', 'doubtful', 'out', 'injured reserve', 'active'].includes(text.toLowerCase())) {
     return undefined
@@ -170,6 +185,7 @@ function readCache(): Record<string, InjuryRecord> | null {
     const parsed = JSON.parse(raw) as InjuryCache
     if (!parsed?.savedAt || Date.now() - parsed.savedAt > CACHE_MS || !parsed.records) return null
     memoryRecords = parsed.records
+    bumpInjuryRevision()
     return parsed.records
   } catch {
     return null
@@ -178,6 +194,7 @@ function readCache(): Record<string, InjuryRecord> | null {
 
 function writeCache(records: Record<string, InjuryRecord>) {
   memoryRecords = records
+  bumpInjuryRevision()
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), records } satisfies InjuryCache))
   } catch {
@@ -457,7 +474,9 @@ export async function refreshInjuries(options: { force?: boolean } = {}): Promis
   }
 
   if (!espnRows && !sleeperRows) {
-    return { ...INJURY_SNAPSHOT }
+    memoryRecords = { ...INJURY_SNAPSHOT }
+    bumpInjuryRevision()
+    return memoryRecords
   }
 
   const records = mergeLiveInjuries(espnRows, sleeperRows)

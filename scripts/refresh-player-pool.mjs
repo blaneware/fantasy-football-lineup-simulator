@@ -418,9 +418,9 @@ ${photoLines.join('\n')}
 
   const injurySource = `import type { InjuryRecord } from '../lib/types'
 
-/** Week 17 snapshot as of December 28, 2026. Live refresh can replace these tags. */
-export const INJURY_SNAPSHOT_AS_OF = '2026-12-28'
-export const INJURY_SNAPSHOT_LABEL = 'Week 17 · December 28, 2026'
+/** Week 17 snapshot as of December 31, 2026. Live refresh can replace these tags. */
+export const INJURY_SNAPSHOT_AS_OF = '2026-12-31'
+export const INJURY_SNAPSHOT_LABEL = 'Week 17 · December 31, 2026'
 
 export const INJURY_SNAPSHOT: Record<string, InjuryRecord> = {
 ${injuryEntries.join('\n')}

@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "refresh-players": "node scripts/refresh-player-pool.mjs",
-    "test": "node scripts/schedule-sync-check.mjs && node scripts/player-compare-check.mjs && node scripts/roster-ocr-check.mjs && node scripts/player-photo-check.mjs && node scripts/player-pool-check.mjs && node scripts/rankings-check.mjs && node scripts/live-projections-check.mjs && node scripts/pro-waitlist-check.mjs && node scripts/league-sync-check.mjs"
+    "test": "node scripts/schedule-sync-check.mjs && node scripts/player-compare-check.mjs && node scripts/roster-ocr-check.mjs && node scripts/player-photo-check.mjs && node scripts/player-pool-check.mjs && node scripts/rankings-check.mjs && node scripts/live-projections-check.mjs && node scripts/status-adjust-check.mjs && node scripts/pro-waitlist-check.mjs && node scripts/league-sync-check.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

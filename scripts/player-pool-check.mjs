@@ -70,10 +70,15 @@ try {
   const lamar = snapshot.INJURY_SNAPSHOT['lamar-jackson-bal']
   assert(lamar?.status === 'IR', 'Lamar Jackson snapshot status should stay IR')
   assert(!/questionable/i.test(lamar?.note ?? ''), `Lamar Jackson IR note should not say questionable, got ${lamar?.note}`)
-  assert(!snapshot.INJURY_SNAPSHOT['tyler-goodson-dal'], 'Tyler Goodson should be active in the Week 17 snapshot')
+  assert(snapshot.INJURY_SNAPSHOT['tyler-goodson-dal']?.status === 'Q', 'Tyler Goodson should be Questionable in the Week 17 snapshot')
   assert(!snapshot.INJURY_SNAPSHOT['kaleb-johnson-gb'], 'Week 16 coach-decision inactives should clear for Week 17')
   assert(snapshot.INJURY_SNAPSHOT['ceedee-lamb-dal']?.status === 'Q', 'CeeDee Lamb should be questionable after the Week 16 concussion')
   assert(snapshot.INJURY_SNAPSHOT['isaac-guerendo-sf']?.status === 'PUP', 'Isaac Guerendo should stay on PUP')
+  assert(snapshot.INJURY_SNAPSHOT['christian-mccaffrey-sf']?.status === 'D', 'Christian McCaffrey should be Doubtful for Week 17')
+  assert(snapshot.INJURY_SNAPSHOT['xavier-worthy-kc']?.status === 'O', 'Xavier Worthy should be Out for Week 17')
+  assert(snapshot.INJURY_SNAPSHOT['brian-thomas-jr-jax']?.status === 'O', 'Brian Thomas Jr. should be Out for Week 17')
+  assert(snapshot.INJURY_SNAPSHOT['tyler-shough-no']?.status === 'IR', 'Tyler Shough should be IR for Week 17')
+  assert(snapshot.INJURY_SNAPSHOT['saquon-barkley-phi']?.status === 'IR', 'Saquon Barkley should stay IR')
   const willis = players.PLAYERS.find((player) => player.name === 'Malik Willis' && player.team === 'MIA')
   const mccord = players.PLAYERS.find((player) => player.name === 'Kyle McCord' && player.team === 'MIA' && player.pos === 'QB')
   assert(willis, 'Malik Willis should stay in the pool')
@@ -321,7 +326,9 @@ try {
   assert(injuries.injuryFor(hurts.id, espnDown).status === 'IR', 'Jalen Hurts should stay IR when ESPN is down')
   assert(injuries.injuryFor(willis.id, espnDown).status === 'IR', 'Malik Willis should stay IR even with a stale Sleeper Q tag')
   const snapshotOnly = injuries.mergeLiveInjuries(null, null)
-  assert(injuries.injuryFor(bijan.id, snapshotOnly).status === 'O', 'Snapshot should still apply when both ESPN and Sleeper fail')
+  const cmc = players.PLAYERS.find((player) => player.name === 'Christian McCaffrey')
+  assert(cmc, 'Christian McCaffrey should stay in the pool')
+  assert(injuries.injuryFor(cmc.id, snapshotOnly).status === 'D', 'Snapshot should still apply when both ESPN and Sleeper fail')
 
   catalog.applySleeperRoster({
     13301: { player_id: '13301', full_name: 'Antonio Williams', team: 'WAS', position: 'WR', fantasy_positions: ['WR'], status: 'Active', active: true },
@@ -338,7 +345,7 @@ try {
   assert(!players.PLAYERS.some((player) => player.name === 'Eric Ebron'), 'Live sync added Eric Ebron')
   assert(players.PLAYERS.length <= beforeLive + 10, `Live sync grew the pool too far: ${beforeLive} -> ${players.PLAYERS.length}`)
   if (liveSync.source === 'live') {
-    assert(injuries.injuryFor(kyle.id, liveInjuries).status === 'ACT', `Live sync tagged Kyle Williams as ${injuries.injuryFor(kyle.id, liveInjuries).status}`)
+    assert(injuries.injuryFor(kyle.id, liveInjuries).status === 'Q', `Live sync tagged Kyle Williams as ${injuries.injuryFor(kyle.id, liveInjuries).status}`)
     assert(injuries.injuryFor(willis.id, liveInjuries).status === 'IR', `Live injury refresh should keep Malik Willis IR, got ${injuries.injuryFor(willis.id, liveInjuries).status}`)
     const liveKyleRows = rankings.buildRankRows({
       week: 16,

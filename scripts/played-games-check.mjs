@@ -42,6 +42,14 @@ try {
   assert(parsed?.games[0]?.homeScore === 37 && parsed?.games[0]?.awayScore === 30, 'TNF parser should keep the 37-30 score')
   assert(nfl.formatKickoffCst('2027-01-01T01:15:00.000Z') === 'Thu 7:15 PM CST', `TNF kickoff should render in CST, got ${nfl.formatKickoffCst('2027-01-01T01:15:00.000Z')}`)
   assert(nfl.formatKickoffCst('2027-01-02T21:30:00.000Z') === 'Sat 3:30 PM CST', `Saturday kickoff should render in CST, got ${nfl.formatKickoffCst('2027-01-02T21:30:00.000Z')}`)
+  const fallbackBoard = await fetch(`${nfl.ESPN_SCOREBOARD_FALLBACK}?seasontype=2&week=17&dates=2026`).then((response) => {
+    if (!response.ok) throw new Error(`ESPN fallback scoreboard failed (${response.status})`)
+    return response.json()
+  })
+  const fallbackParsed = nfl.parseEspnScoreboard(fallbackBoard, 17)
+  const tnf = fallbackParsed?.games.find((game) => game.away === 'BAL' && game.home === 'CIN')
+  assert(tnf?.completed === true, 'Fallback ESPN scoreboard should mark BAL @ CIN complete')
+  assert(tnf?.homeScore === 37 && tnf?.awayScore === 30, `Fallback ESPN scoreboard should keep 37-30, got ${tnf?.homeScore}-${tnf?.awayScore}`)
 
   const ppr = scoring.presetSettings('ppr')
   schedule.clearLiveSchedule()

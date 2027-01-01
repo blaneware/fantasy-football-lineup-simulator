@@ -225,6 +225,7 @@ export function buildRankRows(options: {
       options.horizon === 'ros'
         ? projectRosPlayer(player, options.week, options.scoring)
         : weeklyRankRow(player, options.week, options.scoring)
+    if (options.hideOutIr && !options.query.trim() && base.weekly.played) return []
     return [base]
   })
 

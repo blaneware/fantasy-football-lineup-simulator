@@ -38,7 +38,8 @@ import {
 import { matchupLabel } from './lib/matchup'
 import { resyncSavedLeague } from './lib/leagueResync'
 import { formatSyncedAt, leagueSyncLabel, loadLeagueSync, type LeagueSyncState } from './lib/leagueSync'
-import { hydrateScheduleFromCache, hubCurrentWeek, syncLiveNflSchedule } from './lib/nflSchedule'
+import { hydrateScheduleFromCache, hubCurrentWeek, isTeamGameComplete, syncLiveNflSchedule } from './lib/nflSchedule'
+import { hydrateLiveActualsFromCache, liveActualsRevision, syncWeekActuals } from './lib/liveActuals'
 import { hydrateLiveProjectionsFromCache, liveProjectionRevision, projectionFeedStatus, syncWeekProjections } from './lib/liveProjections'
 import { hydratePlayerCatalogFromCache, isPracticeSquad, syncPlayerCatalog } from './lib/playerCatalog'
 import { loadState, saveState, shareUrl, urlHasExplicitWeek } from './lib/persist'
@@ -90,6 +91,7 @@ export default function App() {
   const [catalogRevision, setCatalogRevision] = useState(() => {
     hydratePlayerCatalogFromCache()
     hydrateLiveProjectionsFromCache()
+    hydrateLiveActualsFromCache()
     return playerCatalogRevision()
   })
   const [projectionRevision, setProjectionRevision] = useState(() => liveProjectionRevision())
@@ -173,10 +175,13 @@ export default function App() {
           setSeasonYear(result.seasonYear)
           setScheduleRevision((value) => value + 1)
           applyCurrentWeek(result.currentWeek)
-          return syncWeekProjections(remainingWeeks(result.currentWeek))
+          return Promise.all([
+            syncWeekProjections(remainingWeeks(result.currentWeek)),
+            syncWeekActuals([result.currentWeek]),
+          ])
         })
         .then((changed) => {
-          if (!cancelled && changed) setProjectionRevision(liveProjectionRevision())
+          if (!cancelled && changed?.some(Boolean)) setProjectionRevision(liveProjectionRevision() + liveActualsRevision())
         })
         .catch(() => {
           applyCurrentWeek(hubCurrentWeek())
@@ -212,9 +217,12 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
-    void syncWeekProjections(remainingWeeks(state.week))
+    void Promise.all([
+      syncWeekProjections(remainingWeeks(state.week)),
+      syncWeekActuals([state.week]),
+    ])
       .then((changed) => {
-        if (!cancelled && changed) setProjectionRevision(liveProjectionRevision())
+        if (!cancelled && changed.some(Boolean)) setProjectionRevision(liveProjectionRevision() + liveActualsRevision())
       })
       .catch(() => {
         // Bundled fallback projections stay in place if the live week feed fails.
@@ -229,8 +237,11 @@ export default function App() {
     void syncPlayerCatalog()
       .then(() => {
         if (!cancelled) setCatalogRevision(playerCatalogRevision())
-        void syncWeekProjections(remainingWeeks(hubCurrentWeek())).then((changed) => {
-          if (!cancelled && changed) setProjectionRevision(liveProjectionRevision())
+        void Promise.all([
+          syncWeekProjections(remainingWeeks(hubCurrentWeek())),
+          syncWeekActuals([hubCurrentWeek()]),
+        ]).then((changed) => {
+          if (!cancelled && changed.some(Boolean)) setProjectionRevision(liveProjectionRevision() + liveActualsRevision())
         })
         return refreshInjuries()
       })
@@ -329,12 +340,17 @@ export default function App() {
 
   const unavailableIds = useMemo(() => {
     void catalogRevision
+    void scheduleRevision
     const ids = new Set<string>()
     for (const player of PLAYERS) {
-      if (isPlayerUnavailable(player.id) || isUnavailable(injuryFor(player.id, liveInjuries).status)) ids.add(player.id)
+      if (
+        isPlayerUnavailable(player.id) ||
+        isUnavailable(injuryFor(player.id, liveInjuries).status) ||
+        isTeamGameComplete(player.team, state.week)
+      ) ids.add(player.id)
     }
     return ids
-  }, [liveInjuries, catalogRevision])
+  }, [liveInjuries, catalogRevision, scheduleRevision, state.week])
 
   const filteredPlayers = useMemo(() => {
     void catalogRevision

@@ -1,8 +1,10 @@
 import { PLAYERS, playerCatalogRevision } from '../data/players'
 import { depthChartRevision, depthSortValue } from './depthChart'
 import { currentInjuryStatus, injuryRevision, isSeasonEnding, isUnavailable } from './injuries'
+import { liveActualsRevision } from './liveActuals'
 import { liveProjectionRevision, weekSourceStatLines } from './liveProjections'
-import { hubCurrentWeek } from './nflSchedule'
+import { hubCurrentWeek, isTeamGameComplete } from './nflSchedule'
+import { liveScheduleRevisionId } from '../data/schedule'
 import { emptyStats, scaleStats, scorePlayer } from './scoring'
 import type { InjuryStatus, Player, PlayerProjection, ScoringSettings, StatLine } from './types'
 
@@ -111,7 +113,7 @@ export function applyStatusAndDepthAdjustments(
   for (const [id, proj] of raw) adjusted.set(id, cloneProjection(proj))
 
   if (gameStatusAppliesToWeek(week)) {
-    const groups = teammateGroups([...adjusted.values()].map((proj) => proj.player))
+    const groups = teammateGroups([...adjusted.values()].filter((proj) => !proj.played).map((proj) => proj.player))
     for (const group of groups.values()) {
       const ranked = [...group].sort((left, right) => {
         const leftRaw = raw.get(left.id)?.points ?? 0
@@ -164,6 +166,10 @@ export function applyStatusAndDepthAdjustments(
   }
 
   for (const [id, proj] of adjusted) {
+    if (proj.played || isTeamGameComplete(proj.player.team, week)) {
+      adjusted.set(id, proj)
+      continue
+    }
     const factor = proj.bye ? 1 : statusProjectionFactor(id, week)
     adjusted.set(id, applyFactor(proj, factor, scoring))
   }
@@ -180,6 +186,8 @@ export function adjustedProjectionCacheKey(week: number, scoring: ScoringSetting
     scoring.rec,
     scoring.tePremium ? 1 : 0,
     liveProjectionRevision(),
+    liveActualsRevision(),
+    liveScheduleRevisionId(),
     depthChartRevision(),
     playerCatalogRevision(),
     injuryRevision(),

@@ -9,7 +9,7 @@ import type { Game, WeekMatchup } from './types'
 export const ESPN_SCOREBOARD =
   'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard'
 
-const CACHE_KEY = 'ffls-nfl-schedule-v1'
+const CACHE_KEY = 'ffls-nfl-schedule-v2'
 const CACHE_MS = 6 * 60 * 60 * 1000
 const LAST_REGULAR_WEEK = 18
 
@@ -62,14 +62,58 @@ interface ScheduleCache {
   weeks: Record<string, Game[]>
 }
 
+const memoryGames: Record<number, Game[]> = {}
+
+export function rememberWeekGames(week: number, games: Game[]): void {
+  memoryGames[week] = games
+}
+
+export function gameForTeam(team: string, week: number): Game | null {
+  const games = memoryGames[week] ?? weekGames(week)
+  return games.find((game) => game.home === team || game.away === team) ?? null
+}
+
+export function isTeamGameComplete(team: string, week: number): boolean {
+  return Boolean(gameForTeam(team, week)?.completed)
+}
+
+export function formatKickoffCst(iso?: string): string | null {
+  if (!iso) return null
+  const stamp = Date.parse(iso)
+  if (!Number.isFinite(stamp)) return null
+  const label = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(stamp))
+  return `${label} CST`
+}
+
+export function gameResultLabel(game: Game | null, team: string): string | null {
+  if (!game?.completed) return null
+  const teamScore = game.home === team ? game.homeScore : game.awayScore
+  const oppScore = game.home === team ? game.awayScore : game.homeScore
+  const detail = game.statusDetail && /OT/i.test(game.statusDetail) ? ' OT' : ''
+  if (Number.isFinite(teamScore) && Number.isFinite(oppScore)) {
+    return `Final ${teamScore}-${oppScore}${detail}`
+  }
+  return game.statusDetail || 'Played'
+}
+
 interface EspnCompetitor {
   homeAway?: string
+  score?: string
   team?: { abbreviation?: string }
 }
 
 interface EspnEvent {
   date?: string
-  competitions?: Array<{ competitors?: EspnCompetitor[]; date?: string }>
+  competitions?: Array<{
+    competitors?: EspnCompetitor[]
+    date?: string
+    status?: { type?: { completed?: boolean; state?: string; detail?: string; shortDetail?: string } }
+  }>
 }
 
 interface EspnCalendarEntry {
@@ -159,17 +203,26 @@ export function parseEspnScoreboard(payload: EspnScoreboard, fallbackWeek: numbe
 
   const games: Game[] = []
   for (const event of payload.events) {
-    const competitors = event.competitions?.[0]?.competitors ?? []
+    const competition = event.competitions?.[0]
+    const competitors = competition?.competitors ?? []
     const home = competitors.find((row) => row.homeAway === 'home')
     const away = competitors.find((row) => row.homeAway === 'away')
     const homeAbbr = normalizeTeamAbbr(home?.team?.abbreviation)
     const awayAbbr = normalizeTeamAbbr(away?.team?.abbreviation)
     if (!homeAbbr || !awayAbbr || homeAbbr === awayAbbr) continue
+    const status = competition?.status?.type
+    const completed = Boolean(status?.completed || status?.state === 'post')
+    const homeScore = Number(home?.score)
+    const awayScore = Number(away?.score)
     games.push({
       week,
       away: awayAbbr,
       home: homeAbbr,
-      kickoff: event.date ?? event.competitions?.[0]?.date,
+      kickoff: event.date ?? competition?.date,
+      completed,
+      statusDetail: status?.shortDetail || status?.detail,
+      ...(Number.isFinite(homeScore) ? { homeScore } : {}),
+      ...(Number.isFinite(awayScore) ? { awayScore } : {}),
     })
   }
 
@@ -248,6 +301,7 @@ function applyCachedWeeks(cache: ScheduleCache): number[] {
     const slate = slateFromGames(week, games)
     if (!slate) continue
     applyLiveWeekSlate(week, slate)
+    rememberWeekGames(week, games)
     applied.push(week)
   }
   return applied.sort((a, b) => a - b)
@@ -293,6 +347,7 @@ export async function syncLiveNflSchedule(): Promise<LiveScheduleSync> {
       const slate = slateFromGames(parsed.week, parsed.games)
       if (!slate) return
       applyLiveWeekSlate(parsed.week, slate)
+      rememberWeekGames(parsed.week, parsed.games)
       weeks[String(parsed.week)] = parsed.games
       weeksApplied.push(parsed.week)
     }
@@ -341,6 +396,7 @@ const FALLBACK_KICKOFFS: Record<string, string> = {
 }
 
 export function weekGames(week: number): Game[] {
+  if (memoryGames[week]?.length) return memoryGames[week]
   const cached = readCache()?.weeks[String(week)]
   if (cached?.length) return cached
   return TEAM_IDS.flatMap((team) => {

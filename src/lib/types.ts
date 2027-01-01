@@ -91,6 +91,10 @@ export interface Game {
   away: string
   home: string
   kickoff?: string
+  completed?: boolean
+  statusDetail?: string
+  awayScore?: number
+  homeScore?: number
 }
 
 export interface WeekMatchup {
@@ -125,6 +129,10 @@ export interface PlayerProjection {
   median: number
   ceiling: number
   sigmaSafe: number
+  played?: boolean
+  actual?: boolean
+  kickoff?: string
+  gameLabel?: string
 }
 
 export type SlotCounts = Record<SlotType, number>

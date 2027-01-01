@@ -7,7 +7,8 @@ export function matchupLabel(proj: PlayerProjection): string {
   if (proj.bye) return 'BYE'
   const side = proj.home ? 'vs' : '@'
   const pos = proj.player.pos === 'DST' ? 'D/ST' : proj.player.pos
-  return `${side} ${proj.opponent} · #${proj.oppRank} vs ${pos}`
+  const when = proj.gameLabel ? ` · ${proj.gameLabel}` : ''
+  return `${side} ${proj.opponent}${when} · #${proj.oppRank} vs ${pos}`
 }
 
 export function matchupBadgeClass(proj: PlayerProjection): string {

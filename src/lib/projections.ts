@@ -3,7 +3,9 @@ import { matchupFor } from '../data/schedule'
 import { PLAYERS, playerById } from '../data/players'
 import { applyModeledDstStats } from './dstModel'
 import { isPlayerReleased } from './playerCatalog'
+import { weekActualStatLine } from './liveActuals'
 import { weekStatLine } from './liveProjections'
+import { formatKickoffCst, gameForTeam, gameResultLabel, isTeamGameComplete } from './nflSchedule'
 import { emptyStats, scaleStats, scorePlayer } from './scoring'
 import {
   adjustedProjectionCacheKey,
@@ -64,16 +66,23 @@ function rawProjectPlayer(player: Player, week: number, scoring: ScoringSettings
 
   const ranks = ranksFor(slate.opponent)
   const oppRank = ranks[player.pos]
-  const live = weekStatLine(player.id, week)
+  const game = gameForTeam(player.team, week)
+  const played = isTeamGameComplete(player.team, week)
+  const actual = played ? weekActualStatLine(player.id, week) : null
+  const live = actual ?? weekStatLine(player.id, week)
   const released = isPlayerReleased(player.id) || player.team === 'FA'
   const factor = live ? 1 : matchupFactor(oppRank)
   const stats = live ? { ...live } : scaleStats(player.stats, factor)
+  const kickoff = game?.kickoff
+  const gameLabel = played
+    ? gameResultLabel(game, player.team) ?? 'Played'
+    : formatKickoffCst(kickoff) ?? undefined
   if (player.pos === 'DST') {
     if (!live) stats.ptsAllowed = player.stats.ptsAllowed / Math.max(0.75, factor)
     applyModeledDstStats(stats)
     stats.dstPts = scorePlayer(player, stats, scoring)
   }
-  const rawPoints = scorePlayer(player, stats, scoring)
+  const rawPoints = played && !actual ? 0 : scorePlayer(player, stats, scoring)
   if (released) {
     return {
       player,
@@ -90,6 +99,32 @@ function rawProjectPlayer(player: Player, week: number, scoring: ScoringSettings
       median: 0,
       ceiling: 0,
       sigmaSafe: player.sigma,
+      played,
+      actual: Boolean(actual),
+      kickoff,
+      gameLabel,
+    }
+  }
+  if (played) {
+    return {
+      player,
+      week,
+      bye: false,
+      opponent: slate.opponent,
+      home: slate.home,
+      oppRank,
+      grade: matchupGrade(oppRank),
+      factor: 1,
+      stats: actual ? stats : emptyStats(),
+      points: rawPoints,
+      floor: rawPoints,
+      median: rawPoints,
+      ceiling: rawPoints,
+      sigmaSafe: player.sigma,
+      played: true,
+      actual: Boolean(actual),
+      kickoff,
+      gameLabel,
     }
   }
   const median = percentile(rawPoints, player.sigma, 0)
@@ -108,6 +143,8 @@ function rawProjectPlayer(player: Player, week: number, scoring: ScoringSettings
     median,
     ceiling: percentile(rawPoints, player.sigma, Z85),
     sigmaSafe: player.sigma,
+    kickoff,
+    gameLabel,
   }
 }
 

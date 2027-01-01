@@ -257,6 +257,7 @@ export function Rankings({
                     <b>
                       <span className="player-name">{row.player.name}</span>
                       <InjuryBadge record={injury} compact />
+                      {proj.played ? <em className="injury-badge injury-o">PLAYED</em> : null}
                     </b>
                     <small>
                       {row.player.team} · {positionLabel(row.player.pos)}
@@ -290,7 +291,7 @@ export function Rankings({
                     <strong>{isUnavailable(injury.status) || row.player.team === 'FA' ? '—' : pts(row.ceiling)}</strong>
                   </span>
                   <small className="rank-range">
-                    {isUnavailable(injury.status) || row.player.team === 'FA' ? 'No projection' : `${pts(row.floor)}–${pts(row.ceiling)}`}
+                    {isUnavailable(injury.status) || row.player.team === 'FA' ? 'No projection' : proj.played ? (proj.actual ? `Week ${week} actual` : 'Played') : `${pts(row.floor)}–${pts(row.ceiling)}`}
                   </small>
                 </div>
                 <button
